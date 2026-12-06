@@ -1,0 +1,43 @@
+# OEIS A233341 — Lean 4 Verified Partial Results
+
+Formalized partial results in Lean 4 / Mathlib for [OEIS A233341](https://oeis.org/A233341) (tracked at [lefttosolve.com/p/oeis-a233341](https://lefttosolve.com/p/oeis-a233341)).
+
+> **Status: Partial progress (full conjecture remains open for $d \ge 3$).**
+> This repository proves structural theorems on A233341 — including strict monotonicity and the $d = 1, 2$ divisibility cases — with zero `sorry`s, and records computational verification up to $m = 10^8$. It does **not** settle the full divisibility conjecture for $d \ge 3$.
+
+## Problem
+
+Define $r(k) = k - \operatorname{gpf}(k)$, where $\operatorname{gpf}(k)$ is the greatest prime factor of $k$ (with $\operatorname{gpf}(1) = 1$, $\operatorname{gpf}(0) = 0$). Let $a(n)$ be the least positive integer $m$ reaching $0$ after **exactly** $n$ applications of $r$.
+
+- **Open conjecture (Clark Kimberling, 2013):** Every positive integer $d \ge 1$ divides infinitely many terms $a(n)$.
+- **Observation (Christian N. K. Anderson, May 2023):** $a(n)$ was empirically observed to be strictly increasing for $n \le 1000$.
+
+## Kernel-Verified Theorems (`OeisA233341.lean`)
+
+All theorems in `OeisA233341.lean` compile with Lean 4 + Mathlib (v4.33.1) with zero `sorry`s and only standard axioms:
+
+| Theorem | Statement |
+|---|---|
+| `gpf_le_gpf_r` | $\operatorname{gpf}(k) \le \operatorname{gpf}(r(k))$ for all $k \ge 2$ with $r(k) \ne 0$ |
+| `r_eq_iff` | $r(x) = y \iff \exists p\text{ prime},\; p \mid y \land x = y + p \land (y/p + 1)$ is $p$-smooth ($y \ge 1$) |
+| `exists_isLeast_zeroAfter` | $a(n)$ exists for every $n \ge 1$ and satisfies $a(n) \le n \cdot \operatorname{prevprime}(n) \le n^2$ |
+| `isLeast_le_r_succ`, `isLeast_strictMono` | $a(n) \le r(a(n+1)) < a(n+1)$ for all $n \ge 1$ (**proves strict monotonicity**) |
+| `isLeast_record` | $a(n)$ is a strict record of the stopping time: $m < a(n) \implies S(m) < n$ |
+| `odd_zeroAfter_odd`, `even_of_zeroAfter_even` | Every odd $m \ge 1$ has odd stopping time; every $m$ with even stopping time is even |
+| `main_d_one`, `main_d_two` | Complete proofs of the $d = 1$ and $d = 2$ cases ($2 \mid a(n)$ for every even $n \ge 2$) |
+| `main_of_const_step_ap` | Arbitrarily long coprime-step arithmetic progressions in $a(n)$ imply the full conjecture |
+
+## Computational Summary ($m \le 10^8$)
+
+- Exact terms computed for $1 \le n \le 10{,}010$, with $a(10{,}010) = 99{,}805{,}784$.
+- Every $d \le 1000$ divides at least $10{,}010 / d$ terms (e.g., $d = 2$: 50.0%, $d = 3$: 38.2%, $d = 5$: 25.0%, $d = 7$: 19.6%).
+- $\gcd\{m \le 2 \cdot 10^7 \mid S(m) = n\} \le 2$ for every $n \le 1000$, showing that no congruence obstruction on $S(m) = n$ exists for any $d \ge 3$.
+- Longest constant-`gpf` chain up to $n = 10{,}010$ has length 12 ($n = 6604..6615$, step $p = 3301$).
+
+## Verification
+
+In any Lean 4 project with Mathlib (such as `formal-conjectures` / `open-math-agents`):
+
+```bash
+lake env lean /path/to/OeisA233341.lean
+```

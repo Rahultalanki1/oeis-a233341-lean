@@ -1,0 +1,436 @@
+import Mathlib
+
+/-!
+# OEIS A233341: Verified Partial Results in Lean 4
+
+For `r(k) = k - gpf(k)` (with `gpf(1) = 1`, `gpf(0) = 0`), let `a(n)` be the least
+positive integer `m` that reaches `0` after exactly `n` applications of `r`.
+
+The open OEIS conjecture (A233341, Clark Kimberling) asserts that every positive
+integer `d ≥ 1` divides infinitely many terms `a(n)`.
+
+This file contains `sorry`-free, Lean 4 kernel-verified proofs of:
+- `gpf_le_gpf_r`: `gpf` is non-decreasing along any non-terminating step of `r`
+- `r_eq_iff`: exact preimage characterization of `r`
+- `exists_zeroAfter_le_sq`, `exists_isLeast_zeroAfter`: `a(n)` exists for all `n ≥ 1` and `a(n) ≤ n^2`
+- `isLeast_le_r_succ`, `isLeast_strictMono`: strict monotonicity `a(n) ≤ r(a(n + 1)) < a(n + 1)`
+  (resolving Christian N. K. Anderson's May 2023 OEIS empirical observation)
+- `isLeast_record`: every `a(n)` is a strict record of the stopping time
+- `odd_zeroAfter_odd`, `even_of_zeroAfter_even`, `main_d_one`, `main_d_two`:
+  complete proofs of the `d = 1` and `d = 2` cases (`2 ∣ a(n)` for every even `n ≥ 2`)
+- `main_of_const_step_ap`: arbitrarily long coprime-step arithmetic progressions in `a(n)`
+  imply the full conjecture for all `d ≥ 1`
+
+The full conjecture for `d ≥ 3` remains open.
+-/
+
+namespace OeisA233341
+
+/-- The greatest prime divisor, with `gpf 1 = 1` (and `gpf 0 = 0`). -/
+def gpf (k : ℕ) : ℕ := if k = 1 then 1 else k.primeFactors.sup id
+
+/-- The map `r(k) = k - gpf(k)`. -/
+def r (k : ℕ) : ℕ := k - gpf k
+
+/-- `m` is mapped to `0` by exactly `n` applications of `r`, and not fewer. -/
+def ZeroAfter (n m : ℕ) : Prop := r^[n] m = 0 ∧ ∀ j < n, r^[j] m ≠ 0
+
+lemma gpf_zero : gpf 0 = 0 := by
+  simp [gpf]
+
+lemma gpf_one : gpf 1 = 1 := by
+  simp [gpf]
+
+lemma r_zero : r 0 = 0 := by
+  simp [r, gpf_zero]
+
+lemma r_one : r 1 = 0 := by
+  simp [r, gpf_one]
+
+lemma gpf_eq_sup {k : ℕ} (hk : k ≠ 1) : gpf k = k.primeFactors.sup id := by
+  simp [gpf, hk]
+
+lemma gpf_prime {p : ℕ} (hp : p.Prime) : gpf p = p := by
+  rw [gpf_eq_sup hp.ne_one, hp.primeFactors]
+  simp
+
+lemma r_prime {p : ℕ} (hp : p.Prime) : r p = 0 := by
+  simp [r, gpf_prime hp]
+
+lemma gpf_mem_primeFactors {k : ℕ} (hk : 2 ≤ k) : gpf k ∈ k.primeFactors := by
+  have hk1 : k ≠ 1 := by omega
+  have hne : k.primeFactors.Nonempty := by
+    obtain ⟨p, hp, hdvd⟩ := Nat.exists_prime_and_dvd hk1
+    exact ⟨p, Nat.mem_primeFactors.mpr ⟨hp, hdvd, by omega⟩⟩
+  rw [gpf_eq_sup hk1]
+  obtain ⟨m, hm, hmax⟩ := Finset.exists_mem_eq_sup k.primeFactors hne id
+  rw [hmax]
+  exact hm
+
+lemma gpf_prime_of_two_le {k : ℕ} (hk : 2 ≤ k) : (gpf k).Prime :=
+  Nat.prime_of_mem_primeFactors (gpf_mem_primeFactors hk)
+
+lemma gpf_dvd (k : ℕ) : gpf k ∣ k := by
+  rcases k with _ | _ | k
+  · simp [gpf_zero]
+  · simp [gpf_one]
+  · exact Nat.dvd_of_mem_primeFactors (gpf_mem_primeFactors (by omega))
+
+lemma le_gpf_of_mem_primeFactors {k p : ℕ} (hp : p ∈ k.primeFactors) : p ≤ gpf k := by
+  have hk1 : k ≠ 1 := by
+    intro h
+    subst h
+    simp at hp
+  rw [gpf_eq_sup hk1]
+  exact Finset.le_sup (f := id) hp
+
+lemma gpf_pos {k : ℕ} (hk : 1 ≤ k) : 0 < gpf k := by
+  rcases eq_or_lt_of_le hk with rfl | hlt
+  · simp [gpf_one]
+  · exact (gpf_prime_of_two_le hlt).pos
+
+lemma gpf_le_self (k : ℕ) : gpf k ≤ k := by
+  rcases eq_or_ne k 0 with rfl | hk0
+  · simp [gpf_zero]
+  · exact Nat.le_of_dvd (Nat.pos_of_ne_zero hk0) (gpf_dvd k)
+
+lemma r_lt {k : ℕ} (hk : 1 ≤ k) : r k < k := by
+  unfold r
+  have hpos := gpf_pos hk
+  have hle := gpf_le_self k
+  omega
+
+lemma r_iterate_zero (k : ℕ) : r^[k] 0 = 0 := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [Function.iterate_succ_apply', ih, r_zero]
+
+/-- Non-decreasing `gpf` along any non-terminating step of `r`. -/
+theorem gpf_le_gpf_r {k : ℕ} (hk : 2 ≤ k) (hr : r k ≠ 0) : gpf k ≤ gpf (r k) := by
+  have hp : (gpf k).Prime := gpf_prime_of_two_le hk
+  have hdvd : gpf k ∣ r k := by
+    unfold r
+    exact Nat.dvd_sub (gpf_dvd k) (dvd_refl _)
+  exact le_gpf_of_mem_primeFactors (Nat.mem_primeFactors.mpr ⟨hp, hdvd, hr⟩)
+
+lemma gpf_mul_eq_left {p j : ℕ} (hp : p.Prime) (hj : 1 ≤ j)
+    (hsm : ∀ q ∈ j.primeFactors, q ≤ p) : gpf (p * j) = p := by
+  have h2 : 2 ≤ p * j := by
+    have := hp.two_le
+    nlinarith
+  apply le_antisymm
+  · have hmem := gpf_mem_primeFactors h2
+    have hq_prime := Nat.prime_of_mem_primeFactors hmem
+    have hq_dvd := Nat.dvd_of_mem_primeFactors hmem
+    rcases hq_prime.dvd_mul.mp hq_dvd with hd1 | hd2
+    · exact Nat.le_of_dvd hp.pos hd1
+    · exact hsm _ (Nat.mem_primeFactors.mpr ⟨hq_prime, hd2, by omega⟩)
+  · exact le_gpf_of_mem_primeFactors
+      (Nat.mem_primeFactors.mpr ⟨hp, dvd_mul_right p j, by omega⟩)
+
+/-- Exact characterization of preimages of `y ≥ 1` under `r`. -/
+theorem r_eq_iff {x y : ℕ} (hy : 1 ≤ y) :
+    r x = y ↔ ∃ p, p.Prime ∧ p ∣ y ∧ x = y + p ∧ ∀ q ∈ (y / p + 1).primeFactors, q ≤ p := by
+  constructor
+  · intro hxy
+    have hx_ne0 : x ≠ 0 := by
+      intro h0
+      subst h0
+      rw [r_zero] at hxy
+      omega
+    have hx_ne1 : x ≠ 1 := by
+      intro h1
+      subst h1
+      rw [r_one] at hxy
+      omega
+    have hx2 : 2 ≤ x := by omega
+    refine ⟨gpf x, gpf_prime_of_two_le hx2, ?_, ?_, ?_⟩
+    · rw [← hxy]
+      unfold r
+      exact Nat.dvd_sub (gpf_dvd x) (dvd_refl _)
+    · have hle := gpf_le_self x
+      unfold r at hxy
+      omega
+    · intro q hq
+      have hqp := Nat.prime_of_mem_primeFactors hq
+      have hqd := Nat.dvd_of_mem_primeFactors hq
+      have hdvd_y : gpf x ∣ y := by
+        rw [← hxy]
+        unfold r
+        exact Nat.dvd_sub (gpf_dvd x) (dvd_refl _)
+      have hx_eq : x = gpf x * (y / gpf x + 1) := by
+        have hle := gpf_le_self x
+        unfold r at hxy
+        have h1 : gpf x * (y / gpf x) = y := Nat.mul_div_cancel' hdvd_y
+        rw [mul_add, mul_one, h1]
+        omega
+      have hq_dvd_x : q ∣ x := by
+        rw [hx_eq]
+        exact dvd_mul_of_dvd_right hqd _
+      exact le_gpf_of_mem_primeFactors (Nat.mem_primeFactors.mpr ⟨hqp, hq_dvd_x, hx_ne0⟩)
+  · rintro ⟨p, hp, hdvd, rfl, hsm⟩
+    have hmul : y + p = p * (y / p + 1) := by
+      have h1 : p * (y / p) = y := Nat.mul_div_cancel' hdvd
+      linarith
+    have hgpf : gpf (y + p) = p := by
+      rw [hmul]
+      exact gpf_mul_eq_left hp (Nat.succ_pos _) hsm
+    unfold r
+    rw [hgpf]
+    omega
+
+lemma zeroAfter_succ_iff {n m : ℕ} (hm : m ≠ 0) :
+    ZeroAfter (n + 1) m ↔ ZeroAfter n (r m) := by
+  constructor
+  · rintro ⟨h0, hne⟩
+    refine ⟨?_, ?_⟩
+    · rwa [← Function.iterate_succ_apply]
+    · intro j hj
+      have h1 := hne (j + 1) (by omega)
+      rwa [Function.iterate_succ_apply] at h1
+  · rintro ⟨h0, hne⟩
+    refine ⟨?_, ?_⟩
+    · rw [Function.iterate_succ_apply]
+      exact h0
+    · intro j hj
+      rcases j with _ | j
+      · simpa using hm
+      · rw [Function.iterate_succ_apply]
+        exact hne j (by omega)
+
+lemma zeroAfter_zero_iff {m : ℕ} : ZeroAfter 0 m ↔ m = 0 := by
+  simp [ZeroAfter]
+
+lemma zeroAfter_one_of_one : ZeroAfter 1 1 := by
+  refine ⟨by simp [r_one], ?_⟩
+  intro j hj
+  have : j = 0 := by omega
+  subst this
+  simp
+
+lemma zeroAfter_prime_mul {p j : ℕ} (hp : p.Prime) (hj : 1 ≤ j)
+    (hsm : ∀ i, 1 ≤ i → i ≤ j → ∀ q ∈ i.primeFactors, q ≤ p) :
+    ZeroAfter j (p * j) := by
+  induction j with
+  | zero => omega
+  | succ k ih =>
+    rcases k with _ | k
+    · simp only [Nat.reduceAdd, mul_one]
+      refine ⟨by simp [r_prime hp], ?_⟩
+      intro j hj
+      have : j = 0 := by omega
+      subst this
+      exact hp.ne_zero
+    · have hne : p * (k + 2) ≠ 0 := by
+        have := hp.pos
+        positivity
+      rw [zeroAfter_succ_iff hne]
+      have hgpf : gpf (p * (k + 2)) = p :=
+        gpf_mul_eq_left hp (by omega) (hsm (k + 2) (by omega) (le_refl _))
+      have hr : r (p * (k + 2)) = p * (k + 1) := by
+        unfold r
+        rw [hgpf]
+        have : p * (k + 2) = p * (k + 1) + p := by ring
+        rw [this]
+        exact Nat.add_sub_cancel _ _
+      rw [hr]
+      exact ih (by omega) (fun i hi1 hi2 => hsm i hi1 (by omega))
+
+/-- Every `n ≥ 1` has a witnessing `m ≤ n^2` with `ZeroAfter n m` (using `p * n` for the largest prime `p ≤ n`). -/
+theorem exists_zeroAfter_le_sq {n : ℕ} (hn : 1 ≤ n) : ∃ m, ZeroAfter n m ∧ m ≤ n ^ 2 := by
+  rcases eq_or_lt_of_le hn with rfl | hn2
+  · exact ⟨1, zeroAfter_one_of_one, by norm_num⟩
+  · let P := (Finset.Icc 2 n).filter Nat.Prime
+    have hPne : P.Nonempty := ⟨2, Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨le_refl _, hn2⟩, Nat.prime_two⟩⟩
+    let p := P.max' hPne
+    have hp_mem : p ∈ P := Finset.max'_mem P hPne
+    have hp_le : p ≤ n := (Finset.mem_Icc.mp (Finset.mem_filter.mp hp_mem).1).2
+    have hp_prime : p.Prime := (Finset.mem_filter.mp hp_mem).2
+    refine ⟨p * n, zeroAfter_prime_mul hp_prime hn ?_, ?_⟩
+    · intro i hi1 hin q hq
+      have hqp := Nat.prime_of_mem_primeFactors hq
+      have hqd := Nat.dvd_of_mem_primeFactors hq
+      have hq_le_n : q ≤ n := le_trans (Nat.le_of_dvd (by omega) hqd) hin
+      have hq_mem : q ∈ P := Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨hqp.two_le, hq_le_n⟩, hqp⟩
+      exact Finset.le_max' P q hq_mem
+    · nlinarith
+
+theorem exists_isLeast_zeroAfter {n : ℕ} (hn : 1 ≤ n) :
+    ∃ m, IsLeast {m | ZeroAfter n m} m ∧ m ≤ n ^ 2 := by
+  classical
+  obtain ⟨m₀, hm₀, hle⟩ := exists_zeroAfter_le_sq hn
+  have hne : {m | ZeroAfter n m}.Nonempty := ⟨m₀, hm₀⟩
+  let m := Nat.find hne
+  have hm : ZeroAfter n m := Nat.find_spec hne
+  have hleast : IsLeast {m | ZeroAfter n m} m := ⟨hm, fun k hk => Nat.find_min' hne hk⟩
+  exact ⟨m, hleast, le_trans (hleast.2 hm₀) hle⟩
+
+/-- `a(n) ≤ r(a(n + 1))`, hence `a(n) + gpf(a(n + 1)) ≤ a(n + 1)` and `a(n) < a(n + 1)`. -/
+theorem isLeast_le_r_succ {n m₁ m₂ : ℕ} (hn : 1 ≤ n)
+    (h₁ : IsLeast {m | ZeroAfter n m} m₁)
+    (h₂ : IsLeast {m | ZeroAfter (n + 1) m} m₂) : m₁ ≤ r m₂ := by
+  have hm₂_ne0 : m₂ ≠ 0 := by
+    have := h₂.1.2 0 (by omega)
+    simpa using this
+  have hrm₂ : ZeroAfter n (r m₂) := (zeroAfter_succ_iff hm₂_ne0).mp h₂.1
+  exact h₁.2 hrm₂
+
+/-- Strict monotonicity of A233341: `a(n) < a(n + 1)` for all `n ≥ 1`. -/
+theorem isLeast_strictMono {n m₁ m₂ : ℕ} (hn : 1 ≤ n)
+    (h₁ : IsLeast {m | ZeroAfter n m} m₁)
+    (h₂ : IsLeast {m | ZeroAfter (n + 1) m} m₂) : m₁ < m₂ := by
+  have hm₂_pos : 1 ≤ m₂ := by
+    have := h₂.1.2 0 (by omega)
+    simp at this
+    omega
+  exact lt_of_le_of_lt (isLeast_le_r_succ hn h₁ h₂) (r_lt hm₂_pos)
+
+/-- Every `a(n)` is a strict record of the stopping time: `m < a(n) → ZeroAfter k m → k < n`. -/
+theorem isLeast_record {n m₀ m k : ℕ} (h₀ : IsLeast {m | ZeroAfter n m} m₀)
+    (hm : m < m₀) (hk : ZeroAfter k m) : k < n := by
+  by_contra hge
+  push Not at hge
+  have hr_le : ∀ t x, r^[t] x ≤ x := by
+    intro t
+    induction t with
+    | zero => intro x; simp
+    | succ t ih =>
+      intro x
+      rw [Function.iterate_succ_apply]
+      exact le_trans (ih (r x)) (Nat.sub_le _ _)
+  have hsub : ZeroAfter n (r^[k - n] m) := by
+    have hkn : (k - n) + n = k := Nat.sub_add_cancel hge
+    refine ⟨?_, ?_⟩
+    · rw [← Function.iterate_add_apply, add_comm, hkn]
+      exact hk.1
+    · intro j hj
+      rw [← Function.iterate_add_apply]
+      exact hk.2 (j + (k - n)) (by omega)
+  have hle : m₀ ≤ r^[k - n] m := h₀.2 hsub
+  have := le_trans hle (hr_le (k - n) m)
+  omega
+
+/-- Parity theorem: every odd `m ≥ 1` has an odd stopping time `n`. -/
+theorem odd_zeroAfter_odd {n m : ℕ} (hm : Odd m) (h : ZeroAfter n m) : Odd n := by
+  induction n using Nat.strong_induction_on generalizing m with
+  | h n ih =>
+    rcases n with _ | n
+    · have hm0 : m = 0 := zeroAfter_zero_iff.mp h
+      subst hm0
+      exact absurd hm (by decide)
+    · rcases eq_or_ne m 1 with rfl | hm1
+      · have h0 : r 1 = 0 := r_one
+        have hn0 : n = 0 := by
+          by_contra hn
+          have h1 := h.2 1 (by omega)
+          simp [h0] at h1
+        subst hn0
+        exact ⟨0, rfl⟩
+      · have hm0 : m ≠ 0 := by
+          intro h0; subst h0; exact absurd hm (by decide)
+        have hm2 : 2 ≤ m := by omega
+        have hrm : ZeroAfter n (r m) := (zeroAfter_succ_iff hm0).mp h
+        have hp_prime : (gpf m).Prime := gpf_prime_of_two_le hm2
+        have hp_odd : Odd (gpf m) := by
+          rcases hp_prime.eq_two_or_odd with h2 | hmod
+          · exfalso
+            have h2dvd : 2 ∣ m := h2 ▸ gpf_dvd m
+            obtain ⟨k, hk⟩ := hm
+            omega
+          · exact Nat.odd_iff.mpr hmod
+        rcases n with _ | n'
+        · exact ⟨0, rfl⟩
+        · have hrm_ne0 : r m ≠ 0 := by
+            have := hrm.2 0 (by omega)
+            simpa using this
+          have hrm_even : Even (r m) := by
+            unfold r
+            obtain ⟨a, ha⟩ := hm
+            obtain ⟨b, hb⟩ := hp_odd
+            have hle := gpf_le_self m
+            refine ⟨a - b, ?_⟩
+            omega
+          have hrm2 : 2 ≤ r m := by
+            obtain ⟨t, ht⟩ := hrm_even
+            omega
+          have hq_prime : (gpf (r m)).Prime := gpf_prime_of_two_le hrm2
+          have hq_ge3 : 3 ≤ gpf (r m) := by
+            have h3 : 3 ≤ gpf m := by
+              have := hp_prime.two_le
+              obtain ⟨b, hb⟩ := hp_odd
+              omega
+            exact le_trans h3 (gpf_le_gpf_r hm2 hrm_ne0)
+          have hq_odd : Odd (gpf (r m)) := by
+            rcases hq_prime.eq_two_or_odd with h2 | hmod
+            · omega
+            · exact Nat.odd_iff.mpr hmod
+          have hr2m_odd : Odd (r (r m)) := by
+            change Odd (r m - gpf (r m))
+            obtain ⟨t, ht⟩ := hrm_even
+            obtain ⟨b, hb⟩ := hq_odd
+            have hle := gpf_le_self (r m)
+            refine ⟨t - b - 1, ?_⟩
+            omega
+          have hr2m : ZeroAfter n' (r (r m)) := (zeroAfter_succ_iff hrm_ne0).mp hrm
+          have hn'_odd : Odd n' := ih n' (by omega) hr2m_odd hr2m
+          obtain ⟨k, hk⟩ := hn'_odd
+          exact ⟨k + 1, by omega⟩
+
+/-- Every number with an even stopping time is even. -/
+theorem even_of_zeroAfter_even {n m : ℕ} (hn : Even n) (h : ZeroAfter n m) : 2 ∣ m := by
+  by_contra hndvd
+  have hodd : Odd m := Nat.odd_iff.mpr (by omega)
+  have hn_odd : Odd n := odd_zeroAfter_odd hodd h
+  obtain ⟨a, ha⟩ := hn
+  obtain ⟨b, hb⟩ := hn_odd
+  omega
+
+/-- The `d = 1` case of the OEIS A233341 conjecture. -/
+theorem main_d_one :
+    {n : ℕ | 1 ≤ n ∧ ∃ m, IsLeast {m | ZeroAfter n m} m ∧ 1 ∣ m}.Infinite := by
+  rw [Set.infinite_iff_exists_gt]
+  intro N
+  obtain ⟨m, hm, _⟩ := exists_isLeast_zeroAfter (n := N + 1) (by omega)
+  exact ⟨N + 1, ⟨by omega, m, hm, one_dvd m⟩, by omega⟩
+
+/-- The `d = 2` case of the OEIS A233341 conjecture: every even `n ≥ 2` has `2 ∣ a(n)`. -/
+theorem main_d_two :
+    {n : ℕ | 1 ≤ n ∧ ∃ m, IsLeast {m | ZeroAfter n m} m ∧ 2 ∣ m}.Infinite := by
+  rw [Set.infinite_iff_exists_gt]
+  intro N
+  let n := 2 * (N + 1)
+  obtain ⟨m, hm, _⟩ := exists_isLeast_zeroAfter (n := n) (by omega)
+  have h2 : 2 ∣ m := even_of_zeroAfter_even ⟨N + 1, by omega⟩ hm.1
+  exact ⟨n, ⟨by omega, m, hm, h2⟩, by omega⟩
+
+/-- Sufficient condition: arbitrarily long coprime-step arithmetic progressions in `a(n)` imply the full conjecture. -/
+theorem main_of_const_step_ap
+    (hAP : ∀ d N : ℕ, 1 ≤ d →
+      ∃ n a₀ p : ℕ, N < n ∧ Nat.Coprime p d ∧
+        ∀ j < d, IsLeast {m | ZeroAfter (n + j) m} (a₀ + j * p)) :
+    ∀ d : ℕ, 1 ≤ d →
+      {n : ℕ | 1 ≤ n ∧ ∃ m, IsLeast {m | ZeroAfter n m} m ∧ d ∣ m}.Infinite := by
+  intro d hd
+  rw [Set.infinite_iff_exists_gt]
+  intro N
+  obtain ⟨n, a₀, p, hN, hcop, hap⟩ := hAP d N hd
+  have : NeZero d := ⟨by omega⟩
+  have hunit : IsUnit (p : ZMod d) := (ZMod.isUnit_iff_coprime p d).mpr hcop
+  let u := hunit.unit
+  let x : ZMod d := -(a₀ : ZMod d) * (↑(u⁻¹) : ZMod d)
+  let j : ℕ := x.val
+  have hj : j < d := x.val_lt
+  have hj_cast : (j : ZMod d) = x := ZMod.natCast_zmod_val x
+  have hzero : ((a₀ + j * p : ℕ) : ZMod d) = 0 := by
+    push_cast
+    rw [hj_cast]
+    simp only [x]
+    have hmul : (↑(u⁻¹) : ZMod d) * (p : ZMod d) = 1 := by
+      have hu : (u : ZMod d) = (p : ZMod d) := hunit.unit_spec
+      rw [← hu, ← Units.val_mul, inv_mul_cancel, Units.val_one]
+    rw [mul_assoc, hmul, mul_one, add_neg_cancel]
+  have hdvd : d ∣ (a₀ + j * p) := (ZMod.natCast_eq_zero_iff (a₀ + j * p) d).mp hzero
+  exact ⟨n + j, ⟨by omega, a₀ + j * p, hap j hj, hdvd⟩, by omega⟩
+
+end OeisA233341
