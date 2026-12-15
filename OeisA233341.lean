@@ -522,4 +522,99 @@ theorem main_of_const_step_ap
   have hdvd : d ∣ (a₀ + j * p) := (ZMod.natCast_eq_zero_iff (a₀ + j * p) d).mp hzero
   exact ⟨n + j, ⟨by omega, a₀ + j * p, hap j hj, hdvd⟩, by omega⟩
 
+
+/-- `r x` is never equal to `1`: if `x - gpf x = 1` then `gpf x` divides `1`,
+forcing `x ∈ {0, 1}` and hence `r x = 0`. -/
+lemma r_ne_one (x : ℕ) : r x ≠ 1 := by
+  intro h
+  have hdvd : gpf x ∣ r x := Nat.dvd_sub (gpf_dvd x) (dvd_refl _)
+  rw [h] at hdvd
+  have hg1 : gpf x = 1 := Nat.eq_one_of_dvd_one hdvd
+  have hx1 : x = 1 := by
+    rcases Nat.eq_zero_or_pos x with h0 | hpos
+    · subst h0
+      simp [gpf_zero] at hg1
+    · by_contra hne
+      have h2 : 2 ≤ x := by omega
+      have h2' := (gpf_prime_of_two_le h2).two_le
+      omega
+  subst hx1
+  rw [r_one] at h
+  omega
+
+/-- Transition divisibility at a `gpf` change. If the trajectory moves from greatest
+prime factor `p` to a different greatest prime factor `q`, then the previous prime `p`
+divides the new cofactor `(r x) / q`: `p` divides both `x` and `gpf x = p`, hence it
+divides `r x = x - p`; since distinct primes are coprime, `p` survives the division
+of `r x` by its own greatest prime factor `q`. -/
+theorem prev_gpf_dvd_cofactor {x p q : ℕ}
+    (hp : gpf x = p) (hq : gpf (r x) = q) (hpq : p ≠ q) :
+    p ∣ (r x) / q := by
+  by_cases hr : r x = 0
+  · rw [hr, Nat.zero_div]
+    exact dvd_zero p
+  · have hq_dvd : q ∣ r x := hq ▸ gpf_dvd (r x)
+    have hp_dvd_rx : p ∣ r x := Nat.dvd_sub (hp ▸ gpf_dvd x) (hp ▸ dvd_refl p)
+    have hr2 : 2 ≤ r x := by
+      rcases eq_or_lt_of_le (Nat.one_le_iff_ne_zero.mpr hr) with h1 | hlt
+      · exact absurd h1.symm (r_ne_one x)
+      · exact hlt
+    have hx2 : 2 ≤ x := le_trans hr2 (Nat.sub_le x (gpf x))
+    have hp_prime : p.Prime := hp.symm ▸ gpf_prime_of_two_le hx2
+    have hq_prime : q.Prime := hq.symm ▸ gpf_prime_of_two_le hr2
+    have hcop : Nat.Coprime p q := (Nat.coprime_primes hp_prime hq_prime).mpr hpq
+    obtain ⟨k, hk⟩ : ∃ k, r x = q * k := ⟨r x / q, (Nat.mul_div_cancel' hq_dvd).symm⟩
+    have hp_dvd_k : p ∣ k := by
+      have h' : p ∣ q * k := hk ▸ hp_dvd_rx
+      have h'' : p ∣ k * q := by simpa [Nat.mul_comm] using h'
+      exact (Nat.Coprime.dvd_mul_right hcop).mp h''
+    rw [hk, Nat.mul_div_right k hq_prime.pos]
+    exact hp_dvd_k
+
+/-- The sum of the greatest prime factors subtracted along the first `n` iterates of `r`
+starting from `m`. -/
+def stepSum (n m : ℕ) : ℕ := (Finset.range n).sum (fun j => gpf (r^[j] m))
+
+/-- The iterates of `r` are non-increasing: `r^[n] m ≤ m`. -/
+lemma iterate_le (n m : ℕ) : r^[n] m ≤ m := by
+  induction n with
+  | zero => simp
+  | succ k ihk =>
+    rw [Function.iterate_succ_apply']
+    exact le_trans (Nat.sub_le _ _) ihk
+
+/-- Telescoping identity: since each iterate subtracts its own greatest prime factor,
+`m - r^[n] m = ∑_{j < n} gpf (r^[j] m)`. -/
+theorem sub_iterate_eq_stepSum (n m : ℕ) :
+    m - r^[n] m = stepSum n m := by
+  induction n with
+  | zero => simp [stepSum]
+  | succ n ih =>
+    have hiter : r^[n + 1] m = r^[n] m - gpf (r^[n] m) := by
+      rw [Function.iterate_succ_apply']
+      rfl
+    have hle_iter : r^[n] m ≤ m := iterate_le n m
+    have hle_gpf : gpf (r^[n] m) ≤ r^[n] m := gpf_le_self _
+    have hsum : stepSum (n + 1) m = stepSum n m + gpf (r^[n] m) := by
+      rw [stepSum, Finset.sum_range_succ]
+      rfl
+    rw [hiter, hsum, ← ih]
+    omega
+
+/-- Telescoping endpoint form of the trajectory: when `r^[n] m = 0`, the initial value
+`m` is exactly the sum of the greatest prime factors subtracted at each step,
+`m = ∑_{j < n} gpf (r^[j] m)`. This decomposes every `ZeroAfter n m` trajectory into its
+`n` prime steps. -/
+theorem zeroAfter_eq_stepSum {n m : ℕ} (h : ZeroAfter n m) :
+    m = stepSum n m := by
+  have key := sub_iterate_eq_stepSum n m
+  rw [h.1] at key
+  omega
+
+/-- Modular corollary of the telescoping identity: `m` cast into `ZMod d` equals the
+sum of the subtracted greatest prime factors, for any modulus `d`. -/
+theorem zeroAfter_eq_stepSum_mod {n m d : ℕ} (h : ZeroAfter n m) :
+    (m : ZMod d) = stepSum n m := by
+  exact congrArg (fun t : ℕ => (t : ZMod d)) (zeroAfter_eq_stepSum h)
+
 end OeisA233341
