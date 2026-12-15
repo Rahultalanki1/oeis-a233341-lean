@@ -55,3 +55,14 @@ In any Lean 4 project with Mathlib (such as `formal-conjectures` / `open-math-ag
 ```bash
 lake env lean /path/to/OeisA233341.lean
 ```
+
+## Structural exploration (December 15, 2026)
+
+Further first-principles and computational checks through the 14,149-term census gave the following diagnostic results, none of which prove the divisibility conjecture:
+
+- Every record trajectory splits into maximal constant-`gpf` phases; the average number of phases is 2.80 and the maximum observed is 9. Single-phase records are exactly the pure cases $a(n)=nP(n)$ (2,254 of 14,149 records).
+- Constant-step arithmetic-progression runs in $a(n)$ cover about 47% of indices and have prime steps, but they cannot give an infinite family: purity of the growing first phase requires a sliding interval of consecutive $p$-smooth cofactors, and such runs always terminate at a smoothness obstruction.
+- The last phase of a record has length equal to its cofactor and its prime is close to $\sqrt{a(n)}$; this is forced by ending at zero in a pure phase, but does not control the starting residue.
+- No deterministic finite rule predicts $3 \mid a(n)$ from $n \bmod M$ or local phase features. The observed rates remain close to independent uniform divisibility: $d=3,5,7,15$ give 38.3%, 25.0%, 19.5%, 9.3%.
+- Literature search found no published proof of the A233341 divisibility conjecture. The only relevant analytic input in prior work is Erdős's consecutive-smooth-integers bound used for growth estimates, not divisibility.
+
