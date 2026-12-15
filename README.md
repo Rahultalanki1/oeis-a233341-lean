@@ -24,6 +24,8 @@ All theorems in `OeisA233341.lean` compile with Lean 4 + Mathlib (v4.33.1) with 
 | `isLeast_le_r_succ`, `isLeast_strictMono` | $a(n) \le r(a(n+1)) < a(n+1)$ for all $n \ge 1$ (**proves strict monotonicity**) |
 | `isLeast_record` | $a(n)$ is a strict record of the stopping time: $m < a(n) \implies S(m) < n$ |
 | `odd_zeroAfter_odd`, `even_of_zeroAfter_even` | Every odd $m \ge 1$ has odd stopping time; every $m$ with even stopping time is even |
+| `gpf_eq_two_of_even_zeroAfter_odd`, `exists_pow_two_of_even_zeroAfter_odd` | An even $m$ has an odd stopping time only if $m = 2^k$ |
+| `odd_or_pow_two_of_isLeast_zeroAfter_odd`, `even_of_even_not_pow_two` | For odd $n$, $a(n)$ is either odd or a power of two; even non-powers of two always have even stopping time |
 | `main_d_one`, `main_d_two` | Complete proofs of the $d = 1$ and $d = 2$ cases ($2 \mid a(n)$ for every even $n \ge 2$) |
 | `main_of_const_step_ap` | Arbitrarily long coprime-step arithmetic progressions in $a(n)$ imply the full conjecture |
 
@@ -33,6 +35,7 @@ All theorems in `OeisA233341.lean` compile with Lean 4 + Mathlib (v4.33.1) with 
 - Every $d \le 1000$ divides at least $10{,}010 / d$ terms (e.g., $d = 2$: 50.0%, $d = 3$: 38.2%, $d = 5$: 25.0%, $d = 7$: 19.6%).
 - $\gcd\{m \le 2 \cdot 10^7 \mid S(m) = n\} \le 2$ for every $n \le 1000$, showing that no congruence obstruction on $S(m) = n$ exists for any $d \ge 3$.
 - Longest constant-`gpf` chain up to $n = 10{,}010$ has length 12 ($n = 6604..6615$, step $p = 3301$).
+- Up to $m = 20{,}000{,}000$, the only even numbers with odd stopping time are powers of two, consistent with the verified theorem above. For odd $n \le 10{,}010$, $a(n)$ is odd except at $n = 3$ ($a(3)=8$) and $n = 7$ ($a(7)=32$).
 
 ## Verification
 

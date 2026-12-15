@@ -386,6 +386,95 @@ theorem even_of_zeroAfter_even {n m : ℕ} (hn : Even n) (h : ZeroAfter n m) : 2
   obtain ⟨b, hb⟩ := hn_odd
   omega
 
+/-- An even number with an odd stopping time must be a power of two: its greatest prime
+divisor cannot be odd, because subtracting an odd prime from an even number leaves an odd
+number, whose stopping time is odd. -/
+theorem gpf_eq_two_of_even_zeroAfter_odd {n m : ℕ} (hm : Even m) (hn : Odd n)
+    (h : ZeroAfter n m) : gpf m = 2 := by
+  have hm0 : m ≠ 0 := by
+    intro h0
+    subst h0
+    have hn1 : 1 ≤ n := by
+      obtain ⟨k, hk⟩ := hn
+      omega
+    have hv := h.2 0 (by omega)
+    simp at hv
+  have hm2 : 2 ≤ m := by
+    obtain ⟨k, hk⟩ := hm
+    omega
+  have hpm : (gpf m).Prime := gpf_prime_of_two_le hm2
+  by_contra hne
+  have hp_odd : Odd (gpf m) := by
+    rcases hpm.eq_two_or_odd with h2 | hmod
+    · exact absurd h2 hne
+    · exact Nat.odd_iff.mpr hmod
+  have hrm_odd : Odd (r m) := by
+    unfold r
+    obtain ⟨a, ha⟩ := hm
+    obtain ⟨b, hb⟩ := hp_odd
+    have hle := gpf_le_self m
+    refine ⟨a - b - 1, ?_⟩
+    omega
+  have hrm_ne0 : r m ≠ 0 := by
+    intro h0
+    have hle := gpf_le_self m
+    unfold r at h0
+    have hmeq : m = gpf m := by omega
+    have hmprime : m.Prime := hmeq ▸ hpm
+    rcases hmprime.eq_two_or_odd with h2 | hmod
+    · omega
+    · have hm_odd : Odd m := Nat.odd_iff.mpr hmod
+      obtain ⟨a, ha⟩ := hm
+      obtain ⟨b, hb⟩ := hm_odd
+      omega
+  rcases n with _ | n'
+  · exact absurd hn (by decide)
+  · have htail : ZeroAfter n' (r m) := (zeroAfter_succ_iff hm0).mp h
+    have hn'_even : Even n' := by
+      obtain ⟨k, hk⟩ := hn
+      exact ⟨k, by omega⟩
+    have hn'_odd : Odd n' := odd_zeroAfter_odd hrm_odd htail
+    obtain ⟨a, ha⟩ := hn'_even
+    obtain ⟨b, hb⟩ := hn'_odd
+    omega
+
+/-- If `m` is even and has an odd stopping time, then `m = 2^k` for some `k`. -/
+theorem exists_pow_two_of_even_zeroAfter_odd {n m : ℕ} (hm : Even m) (hn : Odd n)
+    (h : ZeroAfter n m) : ∃ k, m = 2 ^ k := by
+  have hg : gpf m = 2 := gpf_eq_two_of_even_zeroAfter_odd hm hn h
+  have hm0 : m ≠ 0 := by
+    intro h0
+    subst h0
+    have hn1 : 1 ≤ n := by
+      obtain ⟨k, hk⟩ := hn
+      omega
+    have hv := h.2 0 (by omega)
+    simp at hv
+  refine ⟨m.primeFactorsList.length, ?_⟩
+  have huniq : ∀ {p : ℕ}, p.Prime → p ∣ m → p = 2 := by
+    intro p hp hdvd
+    have hmem : p ∈ m.primeFactors := Nat.mem_primeFactors.mpr ⟨hp, hdvd, hm0⟩
+    have hle := le_gpf_of_mem_primeFactors hmem
+    rw [hg] at hle
+    have h2 := hp.two_le
+    omega
+  simpa using Nat.eq_prime_pow_of_unique_prime_dvd hm0 huniq
+
+/-- Consequence for least witnesses: for odd `n`, the least witness `a(n)` is either odd or
+a power of two. -/
+theorem odd_or_pow_two_of_isLeast_zeroAfter_odd {n m : ℕ} (hn : Odd n)
+    (hm : IsLeast {m | ZeroAfter n m} m) : Odd m ∨ ∃ k, m = 2 ^ k := by
+  by_cases hodd : Odd m
+  · exact Or.inl hodd
+  · exact Or.inr (exists_pow_two_of_even_zeroAfter_odd (Nat.not_odd_iff_even.mp hodd) hn hm.1)
+
+/-- Equivalently, an even non-power-of-two always has an even stopping time. -/
+theorem even_of_even_not_pow_two {n m : ℕ} (hm : Even m) (hpow : ¬ ∃ k, m = 2 ^ k)
+    (h : ZeroAfter n m) : Even n := by
+  by_contra hn
+  have hoddn : Odd n := Nat.not_even_iff_odd.mp hn
+  exact hpow (exists_pow_two_of_even_zeroAfter_odd hm hoddn h)
+
 /-- The `d = 1` case of the OEIS A233341 conjecture. -/
 theorem main_d_one :
     {n : ℕ | 1 ≤ n ∧ ∃ m, IsLeast {m | ZeroAfter n m} m ∧ 1 ∣ m}.Infinite := by
