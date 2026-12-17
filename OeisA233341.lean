@@ -847,4 +847,79 @@ theorem prime_not_dvd_isLeast_prime_gap {p q L m₀ : ℕ} (hp : p.Prime) (hq : 
   have hle := le_gpf_of_mem_primeFactors hmem
   omega
 
+
+/-- Extension step: if `a(n) = p * c` with `p` prime, `p ≤ gpf (a(n+1))`, and every
+prime factor of `c + 1` is at most `p`, then `a(n + 1) = p * (c + 1)`. Indeed
+`p * (c + 1)` is itself a witness of `ZeroAfter (n + 1)` (one step lands on `p * c`),
+giving the upper bound, while `p * c ≤ r b = b - gpf b ≤ b - p` gives the lower bound. -/
+theorem isLeast_eq_prime_mul_succ {n p c b : ℕ} (hn : 1 ≤ n) (hp : p.Prime)
+    (h : IsLeast {x | ZeroAfter n x} (p * c))
+    (H : IsLeast {x | ZeroAfter (n + 1) x} b)
+    (hpg : p ≤ gpf b)
+    (hsm : ∀ q ∈ (c + 1).primeFactors, q ≤ p) :
+    b = p * (c + 1) := by
+  have hne : p * (c + 1) ≠ 0 := Nat.mul_ne_zero hp.ne_zero (Nat.succ_ne_zero c)
+  have hub : b ≤ p * (c + 1) := by
+    apply H.2
+    apply (zeroAfter_succ_iff hne).mpr
+    have hgpf : gpf (p * (c + 1)) = p := gpf_mul_eq_left hp (Nat.succ_pos c) hsm
+    have hr : r (p * (c + 1)) = p * c := by
+      unfold r
+      rw [hgpf, mul_add, mul_one]
+      exact Nat.add_sub_cancel _ _
+    rw [hr]
+    exact h.1
+  have ht := isLeast_le_r_succ hn h H
+  unfold r at ht
+  have hg := gpf_le_self b
+  have key : p * (c + 1) = p * c + p := by ring
+  omega
+
+/-- Divisibility version of the extension step: if `d` with `1 ≤ d ≤ p` divides `c + 1`
+and `c + 1 ≤ d * p`, then every prime factor of `c + 1` is at most `p` (writing
+`c + 1 = d * k` with `k ≤ p`), so the extension step applies and `d ∣ a(n + 1)`. -/
+theorem isLeast_eq_prime_mul_succ_of_dvd {n p c b d : ℕ} (hn : 1 ≤ n) (hp : p.Prime)
+    (h : IsLeast {x | ZeroAfter n x} (p * c))
+    (H : IsLeast {x | ZeroAfter (n + 1) x} b)
+    (hpg : p ≤ gpf b)
+    (hd1 : 1 ≤ d) (hdp : d ≤ p) (hdvd : d ∣ c + 1) (hle : c + 1 ≤ d * p) :
+    b = p * (c + 1) ∧ d ∣ b := by
+  obtain ⟨k, hk⟩ := hdvd
+  have hkpos : 1 ≤ k := by
+    rcases Nat.eq_zero_or_pos k with h0 | hpos
+    · rw [h0, mul_zero] at hk
+      omega
+    · exact hpos
+  have hkp : k ≤ p := by
+    have hdk : d * k ≤ d * p := by
+      rw [← hk]
+      exact hle
+    exact Nat.le_of_mul_le_mul_left hdk (by omega)
+  have hsm : ∀ q ∈ (c + 1).primeFactors, q ≤ p := by
+    intro q hq
+    obtain ⟨hqprime, hqdvd, _⟩ := Nat.mem_primeFactors.mp hq
+    rw [hk] at hqdvd
+    rcases hqprime.dvd_mul.mp hqdvd with hdvd1 | hdvd2
+    · exact le_trans (Nat.le_of_dvd hd1 hdvd1) hdp
+    · exact le_trans (Nat.le_of_dvd hkpos hdvd2) hkp
+  have hb := isLeast_eq_prime_mul_succ hn hp h H hpg hsm
+  refine ⟨hb, ?_⟩
+  rw [hb]
+  exact dvd_mul_of_dvd_right ⟨k, hk⟩ p
+
+/-- Conditional `d = 3` case: if the extension-step hypotheses are realized at
+arbitrarily large indices, then `3` divides infinitely many terms `a(n)`. -/
+theorem main_d_three_of_extension
+    (hext : ∀ N : ℕ, ∃ n p c b : ℕ, N < n ∧ 1 ≤ n ∧ p.Prime ∧
+      IsLeast {x | ZeroAfter n x} (p * c) ∧
+      IsLeast {x | ZeroAfter (n + 1) x} b ∧
+      p ≤ gpf b ∧ 3 ≤ p ∧ 3 ∣ c + 1 ∧ c + 1 ≤ 3 * p) :
+    {n : ℕ | 1 ≤ n ∧ ∃ m, IsLeast {m | ZeroAfter n m} m ∧ 3 ∣ m}.Infinite := by
+  rw [Set.infinite_iff_exists_gt]
+  intro N
+  obtain ⟨n, p, c, b, hN, hn, hp, h1, h2, hpg, h3p, hdvd, hle⟩ := hext N
+  obtain ⟨hbeq, h3b⟩ :=
+    isLeast_eq_prime_mul_succ_of_dvd hn hp h1 h2 hpg (by omega) h3p hdvd hle
+  exact ⟨n + 1, ⟨by omega, b, h2, h3b⟩, by omega⟩
+
 end OeisA233341

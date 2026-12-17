@@ -111,3 +111,15 @@ For $3\le n\le 7750$, choose $q$ as the greatest prime at most $n$, $p$ as the p
 
 In the same sample (including $n=2$), **1,356** records had $a(n)=nq$. We tried to certify each by ruling out every $a(n-1)<x<nq$ using $r^i(x)<a(n-i)$ for some $1\le i\le 60$ with $i<n$. This worked for only **24** records, and for none of the **1,117** with $n>1000$. These counts do not prove that short tests must fail in general.
 
+## When the next term is a multiple of 3
+
+Let $m=a(n)=pc$ with $n\ge 1$ and $p$ prime, and let $b=a(n+1)$. Suppose $p\le\operatorname{gpf}(b)$, $1\le d\le p$, $d\mid(c+1)$ and $c+1\le dp$. Then **$b=p(c+1)$ and $d\mid b$**.
+
+- Write $c+1=dk$. Both $d$ and $k$ are at most $p$, so the largest prime factor of $p(c+1)$ is $p$. One step takes it to $m$, proving $b\le p(c+1)$.
+- After one step from $b$, exactly $n$ steps remain. By minimality of $m$, we have $b-\operatorname{gpf}(b)\ge m$. Thus $b\ge m+p=p(c+1)$, proving equality.
+
+For $d=3$, it would suffice to prove that these conditions hold for arbitrarily large $n$. This remains open. The test uses the next term's greatest prime factor, so it cannot predict the next term from $m$ alone.
+
+An exact sieve through 100,000,000 starting values covered 10,008 pairs ($2\le n\le 10{,}009$). The test for 3 applied at 428 indices using $p=\operatorname{gpf}(m)$ and 429 allowing any prime divisor of $m$, with no discrepancies. The single extra case was $n=10$: $a(10)=70=5\cdot14$ and $a(11)=75=5\cdot15$.
+
+The comparison $p\le\operatorname{gpf}(b)$ matters for equality. At $n=29$, $a(29)=29^2$ and $29\cdot30=870$ takes 30 steps, but $a(30)=858$ has greatest prime factor 13. Both numbers are multiples of 3.
