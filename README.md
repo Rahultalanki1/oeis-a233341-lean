@@ -63,9 +63,9 @@ lake env lean /path/to/OeisA233341.lean
 Further first-principles and computational checks through the 14,149-term census gave the following diagnostic results, none of which prove the divisibility conjecture:
 
 - Every record trajectory splits into maximal constant-`gpf` phases; the average number of phases is 2.80 and the maximum observed is 9. Single-phase records are exactly the pure cases $a(n)=nP(n)$ (2,254 of 14,149 records).
-- Constant-step arithmetic-progression runs in $a(n)$ cover about 47% of indices and have prime steps, but they cannot give an infinite family: purity of the growing first phase requires a sliding interval of consecutive $p$-smooth cofactors, and such runs always terminate at a smoothness obstruction.
+- Constant-step arithmetic-progression runs in $a(n)$ cover about 47% of indices and have prime steps. Purity of the growing first phase requires a sliding interval of consecutive $p$-smooth cofactors, and in the finite census such runs terminate at a smoothness obstruction; this finite observation does not preclude arbitrarily long finite runs.
 - The last phase of a record has length equal to its cofactor and its prime is close to $\sqrt{a(n)}$; this is forced by ending at zero in a pure phase, but does not control the starting residue.
-- No deterministic finite rule predicts $3 \mid a(n)$ from $n \bmod M$ or local phase features. The observed rates remain close to independent uniform divisibility: $d=3,5,7,15$ give 38.3%, 25.0%, 19.5%, 9.3%.
+- No deterministic rule predicting $3 \mid a(n)$ from $n \bmod M$ or local phase features was found in the finite census; finite data cannot in principle rule out the existence of such a rule. The observed rates remain close to independent uniform divisibility: $d=3,5,7,15$ give 38.3%, 25.0%, 19.5%, 9.3%.
 - Literature search found no published proof of the A233341 divisibility conjecture. The only relevant analytic input in prior work is Erdős's consecutive-smooth-integers bound used for growth estimates, not divisibility.
 
 ### Second structural iteration
@@ -77,4 +77,37 @@ Further first-principles and computational checks through the 14,149-term census
 - Pure records (`a(n)=nP(n)`) are 15.9% of the census. Purity correlates with a small forward prime gap but no sufficient local condition emerged; only 10.3% of prime indices give pure records.
 - Literature search on Jacobsthal/Rankin CRT forcing, Collatz-style level-set residue theorems, and Balog-Wooley smooth strings found no transferable proof: all such constructions control divisibility or smoothness at fixed positions, while the obstacle here is minimality of the stopping-time record.
 - Phase-template mining found almost no recurring normalized multi-phase templates: the only recurring broad shape is the single-phase pure family; the other shapes are essentially unique across the census. Thus no repeated template family currently provides an extendable infinite construction, and the "all phase lengths divisible by `d`" sufficient condition is driven mostly by pure records (800 of 998 cases for `d=3`).
+
+## Prime gaps and divisibility (December 17, 2026)
+
+Lean verifies the construction, strict bound, and exclusion of the prime divisor (`zeroAfter_prime_gap`, `isLeast_lt_prime_gap`, `prime_not_dvd_isLeast_prime_gap`). The argument that infinitely many prime indices qualify is a written proof, not a Lean theorem.
+
+### A smaller starting number
+
+Let $p < q$ be primes and $L > 0$. Suppose $q+L \le 2p+1$ and there is no prime in $(q,q+L]$.
+
+- For $c=q+L,\ldots,q+1$, each $c$ is composite. Every prime factor of $c$ is at most $c/2$, hence at most $p$. Starting from $p(q+L)$, each of the first $L$ steps therefore subtracts $p$, leaving $pq$.
+- The next $p$ steps subtract $q$, since $jq$ has greatest prime factor $q$ for $1\le j\le p<q$. Only the last step reaches zero.
+- Thus $a(p+L)\le p(q+L)<q(p+L)$, since the difference between the two products is $(q-p)L>0$.
+- Each subtraction is at least as large as the first, so a start $m$ taking $n$ steps satisfies $n\operatorname{gpf}(m)\le m$ (`mul_gpf_le_of_zeroAfter`). With $n=p+L$, the strict bound forces $\operatorname{gpf}(a(n))<q$, so $q$ cannot divide $a(n)$.
+
+For example, with $p=5$, $q=7$ and $L=2$, both $45$ and $49$ take seven steps. The bound rules out $49$ but does not say $45$ wins: the smallest start is actually $32$.
+
+### Infinitely many primes $q$ satisfy $q \nmid a(q)$
+
+1. Above any cutoff there are consecutive primes $p<q$ with $q-p\le p/2$. Otherwise successive primes on a tail would grow by a factor greater than $3/2$. Their reciprocals would be bounded by a geometric sequence of ratio $2/3$, contradicting Euler's theorem that the sum of the reciprocals of primes diverges.
+2. Starting with this gap, follow consecutive prime gaps until one is strictly larger than its predecessor. Such an increase must occur: otherwise the positive integer gaps would eventually be constant, say $g$. Starting at a prime $s$ in this constant tail, the term $s+sg=s(1+g)$ would then be prime, which is impossible.
+3. Relabel the pair just before the increase as $p<q$. Its gap $L=q-p$ has not grown, so $L\le p/2$. The next gap is larger than $L$, and $q+L=p+2L\le 2p$. The construction gives
+
+   $$a(q)\le p(2q-p)=q^2-(q-p)^2<q^2.$$
+
+4. Every positive multiple $jq<q^2$ takes exactly $j<q$ steps, each subtracting $q$. None can equal $a(q)$. Since the initial cutoff was arbitrary, this proves the claim.
+
+This rules out the shortcut of assuming the step count always divides the smallest start, even for large primes. It does **not** disprove Kimberling's conjecture: here the divisor changes with the index. Whether each fixed prime divides infinitely many terms is a separate question.
+
+### Finite checks
+
+For $3\le n\le 7750$, choose $q$ as the greatest prime at most $n$, $p$ as the preceding prime, and $L=n-p$. The test applied at **3,047** indices. None had $a(n)=nq$, as predicted.
+
+In the same sample (including $n=2$), **1,356** records had $a(n)=nq$. We tried to certify each by ruling out every $a(n-1)<x<nq$ using $r^i(x)<a(n-i)$ for some $1\le i\le 60$ with $i<n$. This worked for only **24** records, and for none of the **1,117** with $n>1000$. These counts do not prove that short tests must fail in general.
 

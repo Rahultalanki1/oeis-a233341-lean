@@ -617,4 +617,234 @@ theorem zeroAfter_eq_stepSum_mod {n m d : ℕ} (h : ZeroAfter n m) :
     (m : ZMod d) = stepSum n m := by
   exact congrArg (fun t : ℕ => (t : ZMod d)) (zeroAfter_eq_stepSum h)
 
+/-- Concatenation of trajectories: if `m` reaches `x` after exactly `a` steps
+(with no earlier hit of `0`) and `x` reaches `0` after exactly `b` steps,
+then `m` reaches `0` after exactly `a + b` steps. -/
+lemma zeroAfter_add {a b m x : ℕ} (hiter : r^[a] m = x)
+    (hne : ∀ j < a, r^[j] m ≠ 0) (hx : ZeroAfter b x) :
+    ZeroAfter (a + b) m := by
+  constructor
+  · rw [add_comm a b, Function.iterate_add_apply, hiter]
+    exact hx.1
+  · intro j hj
+    rcases lt_or_ge j a with hja | hja
+    · exact hne j hja
+    · obtain ⟨k, hk⟩ : ∃ k, j = a + k := ⟨j - a, by omega⟩
+      subst hk
+      have hkb : k < b := by omega
+      rw [add_comm a k, Function.iterate_add_apply, hiter]
+      exact hx.2 k hkb
+
+/-- Iterated cofactor descent: starting from `p * (c + L)`, as long as every
+cofactor `c + i` for `1 ≤ i ≤ L` is `p`-smooth (all prime divisors `≤ p`), each
+step subtracts exactly `p`, so `r^[k] (p * (c + L)) = p * (c + L - k)`. -/
+lemma iterate_prime_mul_smooth {p c : ℕ} (hp : p.Prime) (L : ℕ)
+    (hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (c + i).primeFactors, q' ≤ p) :
+    ∀ k, k ≤ L → r^[k] (p * (c + L)) = p * (c + L - k) := by
+  intro k
+  induction k with
+  | zero => intro _; simp
+  | succ k ih =>
+    intro hk
+    have hkL : k ≤ L := by omega
+    have hdk : 1 ≤ L - k := by omega
+    have hdkL : L - k ≤ L := by omega
+    rw [Function.iterate_succ_apply', ih hkL]
+    have h1 : c + L - k = c + (L - k) := by omega
+    have hgpf : gpf (p * (c + L - k)) = p := by
+      rw [h1]
+      exact gpf_mul_eq_left hp (by omega) (hsm (L - k) hdk hdkL)
+    unfold r
+    rw [hgpf]
+    have heq2 : c + L - k = (c + L - (k + 1)) + 1 := by omega
+    rw [heq2, mul_add, mul_one]
+    omega
+
+/-- Generalized smooth-cofactor witness: for primes `p < q` and any `L`, if every
+cofactor `q + i` for `1 ≤ i ≤ L` is `p`-smooth (all prime divisors `≤ p`), then
+`p * (q + L)` reaches `0` after exactly `p + L` steps: `L` initial steps with
+greatest prime factor `p` down to `p * q`, followed by `p` terminal steps with
+greatest prime factor `q`. No size comparison between `q` and `p + L` is needed. -/
+theorem zeroAfter_of_smooth_cofactors {p q L : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hpq : p < q)
+    (hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (q + i).primeFactors, q' ≤ p) :
+    ZeroAfter (p + L) (p * (q + L)) := by
+  have hiter : ∀ k, k ≤ L → r^[k] (p * (q + L)) = p * (q + L - k) :=
+    iterate_prime_mul_smooth hp L hsm
+  have hne : ∀ j < L, r^[j] (p * (q + L)) ≠ 0 := by
+    intro j hj
+    rw [hiter j (Nat.le_of_lt hj)]
+    have hpos1 : 0 < p := hp.pos
+    have hpos2 : 0 < q := hq.pos
+    have hpos3 : 0 < q + L - j := by omega
+    exact Nat.mul_ne_zero (by omega) (by omega)
+  have hiterL : r^[L] (p * (q + L)) = p * q := by
+    have h := hiter L (le_refl L)
+    have h2 : q + L - L = q := by omega
+    rw [h2] at h
+    exact h
+  have hsm2 : ∀ i, 1 ≤ i → i ≤ p → ∀ q' ∈ i.primeFactors, q' ≤ q := by
+    intro i hi1 hi2 q' hq'
+    have hd := Nat.dvd_of_mem_primeFactors hq'
+    have hle : q' ≤ i := Nat.le_of_dvd hi1 hd
+    omega
+  have hphase2 : ZeroAfter p (p * q) := by
+    rw [mul_comm p q]
+    exact zeroAfter_prime_mul hq hp.pos hsm2
+  have hcomp := zeroAfter_add hiterL hne hphase2
+  rwa [add_comm L p] at hcomp
+
+/-- A composite number `c` (not prime, nonzero) has `2 * q' ≤ c` for every prime
+divisor `q'` of `c`: the cofactor `c / q'` is at least `2`. -/
+lemma two_mul_le_of_primeFactor_of_not_prime {c q' : ℕ}
+    (hmem : q' ∈ c.primeFactors) (hc : ¬ c.Prime) : 2 * q' ≤ c := by
+  obtain ⟨hqp, hdvd, hc0⟩ := Nat.mem_primeFactors.mp hmem
+  obtain ⟨k, hk⟩ := hdvd
+  have hk0 : k ≠ 0 := by
+    rintro rfl
+    rw [mul_zero] at hk
+    exact hc0 hk
+  have hk1 : k ≠ 1 := by
+    intro h1
+    rw [h1, mul_one] at hk
+    subst hk
+    exact hc hqp
+  have hk2 : 2 ≤ k := by omega
+  rw [hk]
+  obtain ⟨t, rfl⟩ : ∃ t, k = 2 + t := ⟨k - 2, by omega⟩
+  rw [mul_add]
+  have he : 2 * q' = q' * 2 := by ring
+  rw [he]
+  exact Nat.le_add_right _ _
+
+/-- Prime divisors of a composite `c ≤ 2 * p + 1` are at most `p`. -/
+lemma primeFactor_le_of_not_prime_of_le {c q' p : ℕ} (hmem : q' ∈ c.primeFactors)
+    (hc : ¬ c.Prime) (hle : c ≤ 2 * p + 1) : q' ≤ p := by
+  have h2 := two_mul_le_of_primeFactor_of_not_prime hmem hc
+  omega
+
+/-- Prime-gap obstruction witness: for primes `p < q`, if `L > 0` with
+`q + L ≤ 2 * p + 1` and there is no prime in the interval `(q, q + L]`, then
+`p * (q + L)` reaches `0` after exactly `p + L` steps. Indeed each cofactor
+`q + i` (`1 ≤ i ≤ L`) lies in `(q, q + L]`, hence is composite, and being at most
+`2 * p + 1` all of its prime divisors are at most `p`. Note that no comparison
+between `q` and `n = p + L` is required. -/
+theorem zeroAfter_prime_gap {p q L : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hpq : p < q) (_hL : 0 < L) (hb : q + L ≤ 2 * p + 1)
+    (hgap : ∀ t, q < t → t ≤ q + L → ¬ t.Prime) :
+    ZeroAfter (p + L) (p * (q + L)) := by
+  apply zeroAfter_of_smooth_cofactors hp hq hpq
+  intro i hi1 hi2 q' hq'
+  have hlt : q < q + i := by omega
+  have hle2 : q + i ≤ q + L := by omega
+  have hnp : ¬ (q + i).Prime := hgap (q + i) hlt hle2
+  have hle3 : q + i ≤ 2 * p + 1 := le_trans hle2 hb
+  exact primeFactor_le_of_not_prime_of_le hq' hnp hle3
+
+/-- The strict inequality behind the obstruction: `p * (q + L) < q * (p + L)`
+whenever `p < q` and `L > 0`, since `p * (q + L) = p * q + p * L` and
+`q * (p + L) = p * q + q * L` with `p * L < q * L`. -/
+lemma prime_gap_witness_lt {p q L : ℕ} (hpq : p < q) (hL : 0 < L) :
+    p * (q + L) < q * (p + L) := by
+  have hpqL : p * L < q * L := mul_lt_mul_of_pos_right hpq hL
+  have e1 : p * (q + L) = p * q + p * L := by ring
+  have e2 : q * (p + L) = q * p + q * L := by ring
+  rw [e1, e2, mul_comm q p]
+  exact Nat.add_lt_add_left hpqL _
+
+/-- Minimality obstruction: under the prime-gap hypotheses, `q * n` with
+`n = p + L` is never the least witness `a(n)`, because `p * (q + L)` is a
+strictly smaller witness of `ZeroAfter n`. -/
+theorem not_isLeast_prime_gap {p q L : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hpq : p < q) (hL : 0 < L) (hb : q + L ≤ 2 * p + 1)
+    (hgap : ∀ t, q < t → t ≤ q + L → ¬ t.Prime) :
+    ¬ IsLeast {m | ZeroAfter (p + L) m} (q * (p + L)) := by
+  intro hmin
+  have hz : ZeroAfter (p + L) (p * (q + L)) := zeroAfter_prime_gap hp hq hpq hL hb hgap
+  have hle : q * (p + L) ≤ p * (q + L) := hmin.2 hz
+  exact absurd hle (not_le.mpr (prime_gap_witness_lt hpq hL))
+
+/-- Any least witness `a(n)` for `n = p + L` is strictly smaller than `q * n`
+under the prime-gap hypotheses. -/
+theorem isLeast_lt_prime_gap {p q L m₀ : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hpq : p < q) (hL : 0 < L) (hb : q + L ≤ 2 * p + 1)
+    (hgap : ∀ t, q < t → t ≤ q + L → ¬ t.Prime)
+    (hm : IsLeast {m | ZeroAfter (p + L) m} m₀) :
+    m₀ < q * (p + L) :=
+  lt_of_le_of_lt (hm.2 (zeroAfter_prime_gap hp hq hpq hL hb hgap))
+    (prime_gap_witness_lt hpq hL)
+
+/-- The step count times the initial greatest prime factor is bounded by the
+start: `n * gpf m ≤ m` whenever `ZeroAfter n m`. Indeed `gpf` is non-decreasing
+along the trajectory (`gpf_le_gpf_r`), so each of the `n` steps subtracts at
+least `gpf m`. -/
+theorem mul_gpf_le_of_zeroAfter {n m : ℕ} (h : ZeroAfter n m) :
+    n * gpf m ≤ m := by
+  induction n using Nat.strong_induction_on generalizing m with
+  | h n ih =>
+    rcases n with _ | n
+    · simp
+    · by_cases hm0 : m = 0
+      · subst hm0
+        simp [gpf_zero]
+      · have htail : ZeroAfter n (r m) := (zeroAfter_succ_iff hm0).mp h
+        rcases n with _ | n'
+        · have hg := gpf_le_self m
+          omega
+        · have hrm_ne0 : r m ≠ 0 := by
+            have hz := htail.2 0 (Nat.succ_pos n')
+            simpa using hz
+          have hm2 : 2 ≤ m := by
+            rcases Nat.eq_zero_or_pos m with h0 | hpos
+            · exact absurd h0 hm0
+            · rcases eq_or_lt_of_le (Nat.succ_le_of_lt hpos) with h1 | hlt
+              · subst h1
+                rw [r_one] at hrm_ne0
+                exact absurd rfl hrm_ne0
+              · exact hlt
+          have hgle : gpf m ≤ gpf (r m) := gpf_le_gpf_r hm2 hrm_ne0
+          have hih : (n' + 1) * gpf (r m) ≤ r m := ih (n' + 1) (by omega) htail
+          have hmul_le : (n' + 1) * gpf m ≤ (n' + 1) * gpf (r m) :=
+            Nat.mul_le_mul (le_refl _) hgle
+          have hle_self : gpf m ≤ m := gpf_le_self m
+          have hrdef : r m = m - gpf m := rfl
+          have e : (n' + 1 + 1) * gpf m = (n' + 1) * gpf m + gpf m := by ring
+          omega
+
+/-- Consequence of the minimality obstruction: under the prime-gap hypotheses,
+the greatest prime factor of any least witness `m₀` for `n = p + L` is strictly
+below `q`. -/
+theorem gpf_isLeast_lt_prime_gap {p q L m₀ : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hpq : p < q) (hL : 0 < L) (hb : q + L ≤ 2 * p + 1)
+    (hgap : ∀ t, q < t → t ≤ q + L → ¬ t.Prime)
+    (hm : IsLeast {m | ZeroAfter (p + L) m} m₀) :
+    gpf m₀ < q := by
+  by_contra hge
+  push Not at hge
+  have hlt : m₀ < q * (p + L) := isLeast_lt_prime_gap hp hq hpq hL hb hgap hm
+  rw [mul_comm q (p + L)] at hlt
+  have h1 : (p + L) * q ≤ (p + L) * gpf m₀ := Nat.mul_le_mul (le_refl _) hge
+  have h2 : (p + L) * gpf m₀ ≤ m₀ := mul_gpf_le_of_zeroAfter hm.1
+  omega
+
+/-- Divisibility connection of the obstruction: under the prime-gap hypotheses,
+`q` never divides any least witness `m₀` for `n = p + L`, because `q` exceeds
+`gpf m₀` and hence cannot be a prime factor of the nonzero `m₀`. -/
+theorem prime_not_dvd_isLeast_prime_gap {p q L m₀ : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hpq : p < q) (hL : 0 < L) (hb : q + L ≤ 2 * p + 1)
+    (hgap : ∀ t, q < t → t ≤ q + L → ¬ t.Prime)
+    (hm : IsLeast {m | ZeroAfter (p + L) m} m₀) :
+    ¬ q ∣ m₀ := by
+  intro hdvd
+  have hglt : gpf m₀ < q := gpf_isLeast_lt_prime_gap hp hq hpq hL hb hgap hm
+  have hm0 : m₀ ≠ 0 := by
+    have hpp : 0 < p + L := by
+      have := hp.pos
+      omega
+    have hz := hm.1.2 0 hpp
+    simpa using hz
+  have hmem : q ∈ m₀.primeFactors := Nat.mem_primeFactors.mpr ⟨hq, hdvd, hm0⟩
+  have hle := le_gpf_of_mem_primeFactors hmem
+  omega
+
 end OeisA233341
