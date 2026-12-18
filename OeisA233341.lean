@@ -1297,4 +1297,140 @@ theorem unbounded_gpf (a : ℕ → ℕ)
       _ = L ^ 2 := by ring
   exact (not_lt_of_ge hcontra) hlt
 
+/-- Single-step mod-3 restrictions for tight links avoiding `3`: if `r b = y` with
+neither `y` nor `b` divisible by `3`, then `gpf b` is not `3`, divides `y`, agrees
+with `y` mod `3`, the cofactor `y / gpf b` is `1` mod `3`, and `b ≡ 2 y (mod 3)`. -/
+theorem r_avoid_three_step {y b : ℕ} (hb : 2 ≤ b) (hr : r b = y)
+    (hy3 : ¬ 3 ∣ y) (hb3 : ¬ 3 ∣ b) :
+    gpf b ≠ 3 ∧ gpf b ∣ y ∧ gpf b % 3 = y % 3 ∧ (y / gpf b) % 3 = 1 ∧
+      b % 3 = (2 * y) % 3 := by
+  have hp_prime : (gpf b).Prime := gpf_prime_of_two_le hb
+  have hdvd_b : gpf b ∣ b := gpf_dvd b
+  have hle : gpf b ≤ b := gpf_le_self b
+  have hr' : b - gpf b = y := hr
+  have hb_eq : b = y + gpf b := by omega
+  have hdvd_y : gpf b ∣ y := by
+    have h := Nat.dvd_sub hdvd_b (dvd_refl (gpf b))
+    rwa [hr'] at h
+  have hp_ne3 : gpf b ≠ 3 := by
+    intro h3
+    rw [h3] at hdvd_y
+    exact hy3 hdvd_y
+  have hy3' : y % 3 ≠ 0 := by omega
+  have hb3' : b % 3 ≠ 0 := by omega
+  have hp3' : gpf b % 3 ≠ 0 := by
+    intro h0
+    have h3dvd : 3 ∣ gpf b := Nat.dvd_of_mod_eq_zero h0
+    rcases (Nat.dvd_prime hp_prime).mp h3dvd with h1 | h2
+    · omega
+    · exact hp_ne3 h2.symm
+  have hmod_eq : gpf b % 3 = y % 3 := by
+    have hb_mod : (y + gpf b) % 3 ≠ 0 := by rw [← hb_eq]; exact hb3'
+    omega
+  have hy_eq : y = gpf b * (y / gpf b) := (Nat.mul_div_cancel' hdvd_y).symm
+  have hk1 : (y / gpf b) % 3 ≠ 0 := by
+    intro h0
+    have h3 : 3 ∣ (y / gpf b) := Nat.dvd_of_mod_eq_zero h0
+    have hd : 3 ∣ gpf b * (y / gpf b) := dvd_mul_of_dvd_right h3 _
+    rw [← hy_eq] at hd
+    exact hy3 hd
+  have hk2 : (y / gpf b + 1) % 3 ≠ 0 := by
+    intro h0
+    have h3 : 3 ∣ (y / gpf b + 1) := Nat.dvd_of_mod_eq_zero h0
+    have hb_eq2 : b = gpf b * (y / gpf b + 1) := by
+      have h1 : gpf b * (y / gpf b + 1) = gpf b * (y / gpf b) + gpf b := by ring
+      rw [h1, ← hy_eq]
+      omega
+    have hd : 3 ∣ gpf b * (y / gpf b + 1) := dvd_mul_of_dvd_right h3 _
+    rw [← hb_eq2] at hd
+    exact hb3 hd
+  have hkmod : (y / gpf b) % 3 = 1 := by omega
+  have hfin : b % 3 = (2 * y) % 3 := by omega
+  exact ⟨hp_ne3, hdvd_y, hmod_eq, hkmod, hfin⟩
+
+/-- Chain version of `tight_triple_avoid_three`: along any chain of tight links
+`r (f (i+1)) = f i` avoiding divisibility by `3`, the greatest prime factor is
+strictly decreasing in the forward direction. -/
+theorem tight_chain_avoid_three {f : ℕ → ℕ} {L : ℕ}
+    (hstep : ∀ i < L, r (f (i + 1)) = f i)
+    (havoid : ∀ i ≤ L, ¬ 3 ∣ f i) :
+    ∀ i, i + 2 ≤ L → gpf (f (i + 2)) < gpf (f (i + 1)) := by
+  intro i hi
+  have hz2 : 2 ≤ f (i + 2) := by
+    have h0 : f (i + 2) ≠ 0 := by
+      intro h0
+      exact havoid (i + 2) hi (h0 ▸ dvd_zero 3)
+    have h1 : f (i + 2) ≠ 1 := by
+      intro h1
+      have hs := hstep (i + 1) (by omega)
+      rw [h1, r_one] at hs
+      exact havoid (i + 1) (by omega) (hs ▸ dvd_zero 3)
+    omega
+  have hy2 : 2 ≤ f (i + 1) := by
+    have h0 : f (i + 1) ≠ 0 := by
+      intro h0
+      exact havoid (i + 1) (by omega) (h0 ▸ dvd_zero 3)
+    have h1 : f (i + 1) ≠ 1 := by
+      intro h1
+      have hs := hstep (i + 1) (by omega)
+      rw [h1] at hs
+      exact r_ne_one _ hs
+    omega
+  exact (tight_triple_avoid_three hy2 hz2 (hstep i (by omega)) (hstep (i + 1) (by omega))
+    (havoid i (by omega)) (havoid (i + 1) (by omega)) (havoid (i + 2) hi)).1
+
+/-- Square case of the extension step: if `a(n) = p^2` for a prime `p ≥ 5` and
+`p ≤ gpf (a (n+1))`, then `a (n+1) = p * (p + 1)`, which is divisible by `3`
+whenever `p ≡ 2 (mod 3)`. Every prime factor of `p + 1` is at most `p` because
+`p + 1` is even and larger than `2`, hence composite. -/
+theorem isLeast_eq_prime_mul_succ_sq {n p b : ℕ} (hn : 1 ≤ n) (hp : p.Prime)
+    (hp5 : 5 ≤ p) (h : IsLeast {x | ZeroAfter n x} (p ^ 2))
+    (H : IsLeast {x | ZeroAfter (n + 1) x} b) (hpg : p ≤ gpf b) :
+    b = p * (p + 1) ∧ (p % 3 = 2 → 3 ∣ b) := by
+  have hodd : Odd p := by
+    rcases hp.eq_two_or_odd with h2 | hmod
+    · omega
+    · exact Nat.odd_iff.mpr hmod
+  have hsm : ∀ q ∈ (p + 1).primeFactors, q ≤ p := by
+    intro q hq
+    have hqp := Nat.prime_of_mem_primeFactors hq
+    have hqd := Nat.dvd_of_mem_primeFactors hq
+    have hle : q ≤ p + 1 := Nat.le_of_dvd (by omega) hqd
+    rcases eq_or_lt_of_le hle with heq | hlt
+    · exfalso
+      have hp1p : (p + 1).Prime := heq ▸ hqp
+      obtain ⟨t, ht⟩ : Even (p + 1) := by
+        obtain ⟨k, hk⟩ := hodd
+        exact ⟨k + 1, by omega⟩
+      rcases hp1p.eq_two_or_odd with h2 | hmod
+      · omega
+      · omega
+    · omega
+  have hpp : IsLeast {x | ZeroAfter n x} (p * p) := by
+    have he : p * p = p ^ 2 := by ring
+    rw [he]
+    exact h
+  have hb_eq : b = p * (p + 1) := isLeast_eq_prime_mul_succ hn hp hpp H hpg hsm
+  refine ⟨hb_eq, ?_⟩
+  intro hmod
+  rw [hb_eq]
+  have h3 : 3 ∣ p + 1 := by omega
+  exact dvd_mul_of_dvd_right h3 p
+
+/-- Conditional `d = 3` case from exact preimage-gap certificates: if arbitrarily
+large indices `n` admit a positive `u` divisible by `3` with `ZeroAfter n (r u)`
+satisfying the exact preimage-gap bound, then `3` divides infinitely many terms
+`a(n)`, the witness being at index `n + 1` via `isLeast_succ_iff_preimage_gap`. -/
+theorem main_d_three_of_exact_gap
+    (h : ∀ N, ∃ n u, N < n ∧ 1 ≤ n ∧ 0 < u ∧ ZeroAfter n (r u) ∧ 3 ∣ u ∧
+      ∀ y, ZeroAfter n y → y + 2 < u → ∀ p : ℕ, p.Prime → p ∣ y →
+        (∀ q ∈ (y / p + 1).primeFactors, q ≤ p) → u ≤ y + p) :
+    {n : ℕ | 1 ≤ n ∧ ∃ m, IsLeast {m | ZeroAfter n m} m ∧ 3 ∣ m}.Infinite := by
+  rw [Set.infinite_iff_exists_gt]
+  intro N
+  obtain ⟨n, u, hN, hn, hu0, hu, h3u, hgap⟩ := h N
+  have hleast : IsLeast {x | ZeroAfter (n + 1) x} u :=
+    (isLeast_succ_iff_preimage_gap hn hu0 hu).mpr hgap
+  exact ⟨n + 1, ⟨by omega, u, hleast, h3u⟩, by omega⟩
+
 end OeisA233341

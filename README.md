@@ -161,3 +161,26 @@ C and Python scans verified all 10,008 transitions $n=2..10{,}009$: 4,029 broken
 The unconditional theorem `unbounded_gpf` proves that the greatest prime factors of the least preimages are unbounded: for every bound $B$ there is $n\ge 1$ with $B < \operatorname{gpf}(a(n))$.
 
 The proof applies the Mathlib smooth-number counting function twice. The auxiliary `smoothNumbersUpTo_sq_card_le` shows `#(Nat.smoothNumbersUpTo (N^2) k) ≤ 2^(#k.primesBelow) * #(Nat.smoothNumbersUpTo N k)`: every `k`-smooth `u ≤ N^2` writes as `m^2 * s.prod id` with `m ≤ N` and `m` `k`-smooth. Taking `k = B+1`, `C = 2^(#k.primesBelow)` and `L = C^2+1`, if every `gpf(a(n)) ≤ B` then the first `L^2` records `a(1),…,a(L^2)` are distinct, `k`-smooth, and at most `(L^2)^2`; the two counting bounds give the contradictory `L^2 ≤ C·(C·L) = C^2·L < L^2`. This does not by itself prove the full divisibility conjecture.
+
+## Phase 1 diagnostics through 100,000,000 (December 18, 2026)
+
+Exact full sieve (no sampling) through $m = 10^8$: 10,010 terms, $a(10{,}010) = 99{,}805{,}784$; 429 extension hits, 5,071 forward certificates, 1,957 with $3 \mid u$, 352 overlap, 0 discrepancies against the baseline reproduction. Unless noted otherwise, every statement below is a **finite-data observation only** on these 10,010 terms and does not establish any unbounded or asymptotic behavior.
+
+- Of the 10,010 records, 3,822 (38.18%) are divisible by 3. Coverage by the two proved mechanisms: extension hit 429, forward-certificate-div3 1,957, both 352, union 2,034 (53.2% of div-3 indices), neither 1,788 (46.8%). Both mechanisms are exact implications with zero counterexamples in the census, as expected since they are already Lean-proven conditional theorems.
+- **Extension hits.** All 429 occur at tight links ($r(a(n+1)) = a(n)$); $p/n$ mean 0.995, $c/n$ mean 1.001, $n - p \in [0, 31]$ — the near-pure family $a(n) \approx n \cdot p$. Among 10,784 candidates satisfying $3 \mid (c+1)$, 10,157 fail $c+1 \le 3p$, making the cofactor-size condition the binding constraint; this rule is therefore restricted to the near-pure family.
+- **Forward-gap certificates.** 5,071 of 6,163 eligible indices (82.3%), uniformly spread across deciles of $n$ with no decay. All 5,071 are tight links; 1,957 (38.6%) have $3 \mid u$. There are 5,979 tight links total, and the exact preimage-gap criterion accounts for all 2,300 tight-link cases with $3 \mid a(n+1)$, versus 1,957 for the crude forward certificate.
+- **The neither group** (1,788 cases): 1,522 broken links and 266 tight links. In 1,520 of the 1,522 broken cases $y = r(a(n))$ is not divisible by 3 and lies far above $a(n-1)$ (median gap 4,924). In all but 2 small $p = 3$ cases the factor 3 enters through the cofactor of $a(n)$, never through the step — no hidden $p = 3$ mechanism exists in this range.
+- **Runs avoiding 3.** The longest run with $3 \nmid a(n)$ has length 11 ($n = 8230..8240$). Among the 3,103 maximal runs, endings split as 1,604 forward-cert, 352 both mechanisms, 77 extension alone, and 1,069 neither (34.4%) — a substantial fraction of div-3 events are unexplained by the proved rules.
+- **Record-high gpf indices** (683 total): $n - \operatorname{gpf}(a(n)) \in [0, 31]$ in this census (finite evidence only); only 204 (29.9%) are divisible by 3, so record highs are not a positive mechanism for divisibility.
+- **No new perfect local implication** beyond the already-proven extension and forward-gap rules was found among the tested record-high, tight/broken, $n \bmod 3/6$, inheritance, and parity conditions; inheritance is even anti-correlated (18.8% vs the 38.2% base rate).
+
+Separately, one **exact structural observation** (deterministic arithmetic, not merely statistical): for an edge $r(b) = y$ with $3 \nmid y$ and $3 \nmid b$, writing $p = \operatorname{gpf}(b)$, one has $p \mid y$, $p \equiv y \pmod 3$, and $y/p \equiv 1 \pmod 3$. This constrains linked pairs avoiding 3. This is formalized in Lean as `r_avoid_three_step`.
+
+## Phase 2 Lean additions: avoiding-3 chains and exact-gap criterion (December 18, 2026)
+
+Four new theorems in `OeisA233341.lean` formalize the exact structural constraints found in the Phase 1 diagnostics:
+
+- `r_avoid_three_step`: for a single edge `r(b) = y` with `b ≥ 2` and `3 ∤ y`, `3 ∤ b`, writing `p = gpf(b)`, proves `p ≠ 3`, `p ∣ y`, `p ≡ y (mod 3)`, `(y/p) ≡ 1 (mod 3)`, and `b ≡ 2y (mod 3)`.
+- `tight_chain_avoid_three`: along any chain of tight links `r(f(i+1)) = f(i)` (`i < L`) with all `f(i)` avoiding divisibility by 3, `gpf(f(i+2)) < gpf(f(i+1))` whenever `i + 2 ≤ L`; consecutive avoiding-3 tight chains have strictly decreasing greatest prime factors.
+- `isLeast_eq_prime_mul_succ_sq`: square-case extension. If `1 ≤ n`, `p` prime with `5 ≤ p`, `a(n) = p²`, and `p ≤ gpf(a(n+1))`, then `a(n+1) = p(p+1)`; when `p ≡ 2 (mod 3)`, `3 ∣ a(n+1)`.
+- `main_d_three_of_exact_gap`: conditional `d = 3` theorem using the exact preimage-gap criterion `isLeast_succ_iff_preimage_gap`. The hypothesis permits blockers `y` in `(m, u-2]` when they have no valid smooth prime extension below `u`; this is strictly sharper than the crude forward-gap hypothesis of `main_d_three_of_forward_gap`.
