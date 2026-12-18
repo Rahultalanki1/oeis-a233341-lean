@@ -217,3 +217,39 @@ Among the 7,455 indices `n ≤ 22,366` with `3 ∣ n`, exactly **3,025 (40.6%)**
 ### Pure records and the next term (finite data)
 
 In the census there are **1,055** pure indices `n` with `3 ∣ (n+1)`. In **949** of them `3 ∣ a(n+1)`; the other **106** are exceptions where the extension mechanism fails (typically because `p ≤ gpf(a(n+1))` or the `p`-smoothness of `n+1` fails, or the record at `n+1` is not the pure extension). These counts are finite-range facts only; whether the mechanism succeeds at arbitrarily large such `n` is exactly the open hypothesis of `dvd_three_of_pure_extension`/`main_d_three_of_extension`.
+
+### Phase 4b addendum: sharp two-phase criterion, defect form, and refined pure-extension failures (December 18, 2026)
+
+> **Finite-data caveat.** Every census number in this subsection is a finite-data observation on the exact sieve through `m ≤ 5·10^8` (the 22,366 consecutive exact terms, `a(22,366) = 499,857,734`). None of these statistics establishes any unbounded or asymptotic behavior. The Lean theorems themselves, of course, are unconditional and hold for all inputs.
+
+#### Newly formalized Lean theorems
+
+All of the following are `sorry`-free in `OeisA233341.lean`:
+
+- `stepSum_le_mul_terminal_gpf`: the step sum of any depth-`n` trajectory is bounded by `n` times the terminal step prime `gpf(r^[n-1] m)`, since `gpf` is non-decreasing along the trajectory.
+- `dvd_three_iff_defect` (with corollary `dvd_three_of_defect`): the **defect criterion**. For `1 ≤ n` with `3 ∣ n` and any `ZeroAfter n m`, `3 ∣ m ↔ 3 ∣ (n * gpf(r^[n-1] m) - m)` — divisibility of the starting value is exactly divisibility of the defect `D = qmax·n − m`, since `n·qmax ≡ 0 (mod 3)`.
+- `stepSum_two_phases`: if the first `L0` steps subtract the prime `p` and the remaining `L1` steps subtract the prime `q` (`L0 + L1 = n`), the step sum is exactly `p·L0 + q·L1`.
+- `dvd_three_iff_two_phase`: the **sharp two-phase criterion**. Pure algebra, no primality hypotheses needed: for `m = p·L0 + q·L1` with `L0 + L1 = n` and `3 ∣ n`, `3 ∣ m ↔ q % 3 = p % 3 ∨ 3 ∣ L0`. Since `3 ∣ n` forces `L1 ≡ −L0 (mod 3)`, one has `m ≡ (p − q)·L0` in `ZMod 3`, which vanishes iff one of the factors vanishes.
+- `dvd_three_of_two_phase_lengths`: if both phase lengths are divisible by `3`, then `m = p·L0 + q·L1` is divisible by `3` termwise.
+
+#### Refined pure-extension failure census
+
+Exact Phase 4b finite data on `n ≤ 22,366` (`m ≤ 5·10^8`): among the **1,055** pure indices `n` with `3 ∣ (n+1)`, **949** have `3 ∣ a(n+1)` (89.95%) and **106** are exceptions (correcting an earlier rough estimate of "~11"). The exceptions persist at about 10% per octave — 8.3% below `n = 2,000` versus 10.3% in `[18,000, 22,367)` — and the largest exception index is `n = 22,130`. All 106 exceptions are non-pure at `n + 1`; 105/106 satisfy `gpf(a(n+1)) < P(n)`, and the remaining `n = 2` is a small artifact (`n+1 = 3` is prime). There are **zero counterexamples** to the proved pure-extension theorem `dvd_three_of_pure_extension` in the census — as expected, since it is already a theorem.
+
+#### Generalized congruence-forcing census
+
+Among the 7,455 indices `n ≤ 22,366` with `3 ∣ n`:
+
+- all phase primes share one nonzero residue mod 3 in **3,025 (40.6%)** cases; every one of them is divisible by 3;
+- all phase lengths are divisible by 3 in **1,555 (20.9%)** cases; again every one is divisible by 3;
+- together these mechanisms explain **3,204 / 4,147 = 77.3%** of the 3-divisible cases; the remaining **943** are numerically accidental (no congruence forcing observed).
+
+The sharp two-phase criterion `dvd_three_iff_two_phase` was verified numerically with **0 mismatches** on all 2,114 two-phase cases with `3 ∣ n`, covering all 1,198 of the 3-divisible two-phase cases.
+
+#### The defect
+
+Write `D = qmax·n − a(n) = Σ (qmax − p_i)·L_i` over the non-terminal phases. `D` is nonnegative (this is the content of the terminal-gpf bound). For `3 ∣ n`, `3 ∣ a(n) ↔ 3 ∣ D` exactly, verified with no mismatch in the census — again a consistency check on a proved theorem, not evidence. `D = 0` characterizes the pure cases. `D` is small in practice (median 21,456 on `n ≤ 22,366`; `D ≤ 100` in 19.6% of cases), and `D mod 3` is near-equidistributed (`{0: 4,147, 1: 1,634, 2: 1,674}`). Nothing in the finite range forces `3 ∣ D`; this is the open analytic core of the `d = 3` problem in defect form.
+
+#### Avoidance structure
+
+Among the 3,308 avoiding cases (`3 ∣ n`, `3 ∤ a(n)`): the link `r(a(n)) = a(n−1)` is unbroken in 2,056 (62%) and broken in 1,252. No descent or recurrence structure was found. Avoiding runs at multiples of 3 reach length 15–16 in the census, so no finite-block covering argument exists in this range. **These are finite-data observations, not proofs** — they neither prove nor disprove that avoiding runs stay bounded.

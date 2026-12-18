@@ -45,6 +45,11 @@ This file contains `sorry`-free, Lean 4 kernel-verified proofs of:
   whose steps subtract `p` force `p = greatestPrimeAtMost n`
 - `dvd_three_of_pure_extension`: pure records at depth `n` with `3 ∣ n + 1` extend
   to `a(n + 1)` divisible by `3` under the smoothness and `gpf` hypotheses
+- `stepSum_le_mul_terminal_gpf`, `dvd_three_iff_defect`, `dvd_three_of_defect`:
+  the terminal-gpf bound and the defect criterion `3 ∣ m ↔ 3 ∣ (n * qmax - m)` for `3 ∣ n`
+- `stepSum_two_phases`, `dvd_three_iff_two_phase`, `dvd_three_of_two_phase_lengths`:
+  the two-phase step sum, the sharp two-phase divisibility criterion
+  (`3 ∣ m ↔ q % 3 = p % 3 ∨ 3 ∣ L0` when `3 ∣ n`), and the length-multiple criterion
 
 The full conjecture for `d ≥ 3` remains open.
 -/
@@ -1855,5 +1860,136 @@ theorem dvd_three_of_pure_extension {n p b : ℕ} (hn : 1 ≤ n) (hp : p.Prime)
   have hb : b = p * (n + 1) := isLeast_eq_prime_mul_succ hn hp h H hpg hsm
   rw [hb]
   exact dvd_mul_of_dvd_right h3 p
+
+/-! ### Terminal-gpf bound, defect criterion, and two-phase step sums -/
+
+/-- Terminal-gpf bound: since `gpf` is non-decreasing along the trajectory and the
+last nonzero iterate carries the maximal step prime, every one of the `n` subtracted
+greatest prime factors is at most `gpf (r^[n-1] m)`, so the step sum is bounded by
+`n` times that terminal prime. -/
+theorem stepSum_le_mul_terminal_gpf {n m : ℕ} (hn : 1 ≤ n) (h : ZeroAfter n m) :
+    stepSum n m ≤ n * gpf (r^[n - 1] m) := by
+  have hb : ∀ j ∈ Finset.range n, gpf (r^[j] m) ≤ gpf (r^[n - 1] m) := by
+    intro j hj
+    rw [Finset.mem_range] at hj
+    exact gpf_mono_iterate h (by omega) (by omega)
+  calc stepSum n m = (Finset.range n).sum (fun j => gpf (r^[j] m)) := rfl
+    _ ≤ (Finset.range n).card • gpf (r^[n - 1] m) :=
+        Finset.sum_le_card_nsmul _ _ _ hb
+    _ = n * gpf (r^[n - 1] m) := by
+      rw [Finset.card_range, nsmul_eq_mul, Nat.cast_id]
+
+/-- Defect criterion: for `3 ∣ n`, divisibility of `m` by `3` is equivalent to
+divisibility of the defect `n * gpf (r^[n-1] m) - m`. Indeed the terminal-gpf bound
+shows the defect is a genuine natural subtraction, and in `ZMod 3` the term `n * q`
+vanishes because `3 ∣ n`, so the defect reduces to `-m`. -/
+theorem dvd_three_iff_defect {n m : ℕ} (hn : 1 ≤ n) (h : ZeroAfter n m) (h3n : 3 ∣ n) :
+    3 ∣ m ↔ 3 ∣ (n * gpf (r^[n - 1] m) - m) := by
+  have hle : stepSum n m ≤ n * gpf (r^[n - 1] m) := stepSum_le_mul_terminal_gpf hn h
+  have hm_eq : m = stepSum n m := zeroAfter_eq_stepSum h
+  have hlem : m ≤ n * gpf (r^[n - 1] m) := by omega
+  have hcast : ((n * gpf (r^[n - 1] m) - m : ℕ) : ZMod 3) = -(m : ZMod 3) := by
+    rw [Nat.cast_sub hlem]
+    push_cast
+    have hn0 : (n : ZMod 3) = 0 := (ZMod.natCast_eq_zero_iff n 3).mpr h3n
+    rw [hn0, zero_mul, zero_sub]
+  constructor
+  · intro hdvd
+    have hm0 : (m : ZMod 3) = 0 := (ZMod.natCast_eq_zero_iff m 3).mpr hdvd
+    have hz : ((n * gpf (r^[n - 1] m) - m : ℕ) : ZMod 3) = 0 := by
+      rw [hcast, hm0, neg_zero]
+    exact (ZMod.natCast_eq_zero_iff _ 3).mp hz
+  · intro hdvd
+    have hd : ((n * gpf (r^[n - 1] m) - m : ℕ) : ZMod 3) = 0 :=
+      (ZMod.natCast_eq_zero_iff (n * gpf (r^[n - 1] m) - m) 3).mpr hdvd
+    rw [hcast] at hd
+    have hm0 : (m : ZMod 3) = 0 := neg_eq_zero.mp hd
+    exact (ZMod.natCast_eq_zero_iff m 3).mp hm0
+
+/-- Corollary of the defect criterion: for `3 ∣ n`, if `3` divides the defect
+`n * gpf (r^[n-1] m) - m` then `3 ∣ m`. -/
+theorem dvd_three_of_defect {n m : ℕ} (hn : 1 ≤ n) (h : ZeroAfter n m) (h3n : 3 ∣ n)
+    (hD : 3 ∣ (n * gpf (r^[n - 1] m) - m)) : 3 ∣ m :=
+  (dvd_three_iff_defect hn h h3n).mpr hD
+
+/-- Two-phase step sum: if the first `L0` steps of a trajectory subtract the prime
+`p` and the remaining `L1` steps subtract the prime `q` (with `L0 + L1 = n`), then
+the step sum — hence the starting value of any terminating trajectory — is exactly
+`p * L0 + q * L1`. -/
+theorem stepSum_two_phases {n m p q L0 L1 : ℕ} (hL : L0 + L1 = n)
+    (h0 : ∀ j < L0, gpf (r^[j] m) = p)
+    (h1 : ∀ j, L0 ≤ j → j < n → gpf (r^[j] m) = q) :
+    stepSum n m = p * L0 + q * L1 := by
+  subst hL
+  rw [stepSum, Finset.sum_range_add]
+  have hfst : (Finset.range L0).sum (fun j => gpf (r^[j] m)) = p * L0 := by
+    have h := Finset.sum_eq_card_nsmul (s := Finset.range L0)
+      (f := fun j => gpf (r^[j] m)) (b := p)
+      (fun j hj => h0 j (Finset.mem_range.mp hj))
+    rw [Finset.card_range, nsmul_eq_mul, Nat.cast_id, Nat.mul_comm L0 p] at h
+    exact h
+  have hsnd : (Finset.range L1).sum (fun i => gpf (r^[L0 + i] m)) = q * L1 := by
+    have h := Finset.sum_eq_card_nsmul (s := Finset.range L1)
+      (f := fun i => gpf (r^[L0 + i] m)) (b := q)
+      (fun i hi => h1 (L0 + i) (Nat.le_add_right _ _) (by
+        have hlt := Finset.mem_range.mp hi
+        omega))
+    rw [Finset.card_range, nsmul_eq_mul, Nat.cast_id, Nat.mul_comm L1 q] at h
+    exact h
+  rw [hfst, hsnd]
+
+/-- Sharp two-phase divisibility criterion: for a two-phase record
+`m = p * L0 + q * L1` with `L0 + L1 = n` and `3 ∣ n`, divisibility `3 ∣ m` holds
+exactly when the phase primes share a residue mod `3` or `3 ∣ L0`. Since `3 ∣ n`
+forces `L1 ≡ -L0 (mod 3)`, one has `m ≡ (p - q) * L0` in `ZMod 3`, which vanishes
+iff one of the factors vanishes. -/
+theorem dvd_three_iff_two_phase {n m p q L0 L1 : ℕ} (h3n : 3 ∣ n)
+    (hL : L0 + L1 = n) (hm : m = p * L0 + q * L1) :
+    3 ∣ m ↔ q % 3 = p % 3 ∨ 3 ∣ L0 := by
+  have hn0 : (n : ZMod 3) = 0 := (ZMod.natCast_eq_zero_iff n 3).mpr h3n
+  have hL1 : (L1 : ZMod 3) = -(L0 : ZMod 3) := by
+    have hcast : ((L0 + L1 : ℕ) : ZMod 3) = 0 := by
+      rw [hL]
+      exact hn0
+    push_cast at hcast
+    have hcomm : (L0 : ZMod 3) + (L1 : ZMod 3) = (L1 : ZMod 3) + (L0 : ZMod 3) :=
+      add_comm _ _
+    rw [hcomm] at hcast
+    exact eq_neg_of_add_eq_zero_left hcast
+  have hmz : (m : ZMod 3) = ((p : ZMod 3) - (q : ZMod 3)) * (L0 : ZMod 3) := by
+    rw [hm]
+    push_cast
+    rw [hL1]
+    ring
+  constructor
+  · intro hdvd
+    have hz : (m : ZMod 3) = 0 := (ZMod.natCast_eq_zero_iff m 3).mpr hdvd
+    rw [hmz] at hz
+    rcases mul_eq_zero.mp hz with hpq | hl0
+    · left
+      have hpq' : (p : ZMod 3) = (q : ZMod 3) := sub_eq_zero.mp hpq
+      rw [ZMod.natCast_eq_natCast_iff] at hpq'
+      exact hpq'.symm
+    · right
+      exact (ZMod.natCast_eq_zero_iff L0 3).mp hl0
+  · intro h
+    rcases h with hpq | hl0
+    · have hpq' : (p : ZMod 3) = (q : ZMod 3) := by
+        rw [ZMod.natCast_eq_natCast_iff]
+        exact hpq.symm
+      have hz : (m : ZMod 3) = 0 := by
+        rw [hmz, sub_eq_zero.mpr hpq', zero_mul]
+      exact (ZMod.natCast_eq_zero_iff m 3).mp hz
+    · have hl0' : (L0 : ZMod 3) = 0 := (ZMod.natCast_eq_zero_iff L0 3).mpr hl0
+      have hz : (m : ZMod 3) = 0 := by
+        rw [hmz, hl0', mul_zero]
+      exact (ZMod.natCast_eq_zero_iff m 3).mp hz
+
+/-- Length-multiple criterion for two phases: if both phase lengths are divisible
+by `3`, then `m = p * L0 + q * L1` is divisible by `3` termwise. -/
+theorem dvd_three_of_two_phase_lengths {m p q L0 L1 : ℕ}
+    (h0 : 3 ∣ L0) (h1 : 3 ∣ L1) (hm : m = p * L0 + q * L1) : 3 ∣ m := by
+  rw [hm]
+  exact Nat.dvd_add (dvd_mul_of_dvd_right h0 p) (dvd_mul_of_dvd_right h1 q)
 
 end OeisA233341
