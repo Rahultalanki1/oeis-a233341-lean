@@ -123,3 +123,41 @@ For $d=3$, it would suffice to prove that these conditions hold for arbitrarily 
 An exact sieve through 100,000,000 starting values covered 10,008 pairs ($2\le n\le 10{,}009$). The test for 3 applied at 428 indices using $p=\operatorname{gpf}(m)$ and 429 allowing any prime divisor of $m$, with no discrepancies. The single extra case was $n=10$: $a(10)=70=5\cdot14$ and $a(11)=75=5\cdot15$.
 
 The comparison $p\le\operatorname{gpf}(b)$ matters for equality. At $n=29$, $a(29)=29^2$ and $29\cdot30=870$ takes 30 steps, but $a(30)=858$ has greatest prime factor 13. Both numbers are multiples of 3.
+
+## Forward records and the divisibility-by-3 hypothesis (December 17, 2026)
+
+### Avoiding the prime 3 in tight triples
+
+A new Lean theorem `tight_triple_avoid_three` states: if $r(y)=x$, $r(z)=y$ with $y,z\ge 2$, and none of $x,y,z$ is divisible by 3, then $\operatorname{gpf}(z)<\operatorname{gpf}(y)$, the sum $\operatorname{gpf}(y)+\operatorname{gpf}(z)$ is divisible by 3, and $x\equiv z\pmod 3$. Hence linked triples avoiding 3 are constrained to shrinking, complementary-residue prime steps.
+
+Computationally, an exact sieve through $m\le 10^8$ found **3,412 linked triples** of consecutive records, of which only **168 avoid 3**; the first occurs at $n=234$: $54418 \to 54395 \to 54352$ under $r$. Extending the window length, only **10 linked length-4 windows** avoid 3 and **zero linked length-5 windows** avoid 3. This is a finite observation only; it does not prove that long avoiding windows cannot exist.
+
+### The forward-gap certificate
+
+The theorem `isLeast_of_forward_gap` states: for $n\ge 1$, let $m=a(n)$, and let $u$ be the least input with $r(u)=m$, if such an input exists. If no integer strictly between $m$ and $u-2$ takes exactly $n$ steps, then $u=a(n+1)$.
+
+In plain words: any start $b$ taking exactly $n+1$ steps satisfies $r(b)\ge m$ by minimality of $m$. If $r(b)=m$ then the leastness of the preimage $u$ gives $b\ge u$; otherwise $r(b)>m$, the gap hypothesis forces $r(b)\ge u-2$, and since $\operatorname{gpf}(b)\ge 2$ we get $b=r(b)+\operatorname{gpf}(b)\ge u$. Either way $b\ge u$, so $u$ is minimal. Unlike the earlier conditional test, this certificate needs **no knowledge of the next record** $a(n+1)$.
+
+The conditional theorem `main_d_three_of_forward_gap` is proved in Lean; only its unboundedness assumption — that arbitrarily large $n$ meet the gap condition with $3\mid u$ — remains open.
+
+### Reproduction
+
+```
+python3 check_records.py --limit 100000000
+```
+
+This covers the levels $2\le n\le 10{,}009$ with preimage $u\le 100{,}000{,}000$: 6,163 indices $n$ are eligible (a preimage $u$ exists), of which **5,071** yield forward-gap certificates, and **1,957** of these have $3\mid u$ — 352 overlap the 429 indices from the earlier next-term test. These finite counts do not establish that qualifying indices are unbounded.
+
+## Tight links and broken transitions (December 17, 2026)
+
+The unconditional theorem `exists_gt_lt_r_succ` states that infinitely many $n$ satisfy $r(a(n+1)) > a(n)$: consecutive records are broken infinitely often. If equality persisted for all large $n$, the greatest prime factors would stabilize at a fixed prime $p$, forcing an arithmetic progression of multiples of $p$ that eventually contains a larger prime factor — a contradiction. This does not rule out infinitely many individual tight links.
+
+`isLeast_succ_iff_preimage_gap` also gives a rigorous cutoff for multi-start scans: for each depth-$n$ start $y$, inspect ascending prime divisors $p$ with $\operatorname{gpf}(y+p)=p$, retain the least candidate $U$, and stop once $y+2\ge U$. At $n=29$: $841+29=870$ is beaten by $845+13=858=a(30)$.
+
+C and Python scans verified all 10,008 transitions $n=2..10{,}009$: 4,029 broken (1,522 next terms multiples of 3), 5,979 linked (2,300 multiples); at most 13 depth-$n$ starts inspected per level. No uniform bound or infinitude of the factor 3 is inferred.
+
+## Unbounded greatest prime factors (December 18, 2026)
+
+The unconditional theorem `unbounded_gpf` proves that the greatest prime factors of the least preimages are unbounded: for every bound $B$ there is $n\ge 1$ with $B < \operatorname{gpf}(a(n))$.
+
+The proof applies the Mathlib smooth-number counting function twice. The auxiliary `smoothNumbersUpTo_sq_card_le` shows `#(Nat.smoothNumbersUpTo (N^2) k) ≤ 2^(#k.primesBelow) * #(Nat.smoothNumbersUpTo N k)`: every `k`-smooth `u ≤ N^2` writes as `m^2 * s.prod id` with `m ≤ N` and `m` `k`-smooth. Taking `k = B+1`, `C = 2^(#k.primesBelow)` and `L = C^2+1`, if every `gpf(a(n)) ≤ B` then the first `L^2` records `a(1),…,a(L^2)` are distinct, `k`-smooth, and at most `(L^2)^2`; the two counting bounds give the contradictory `L^2 ≤ C·(C·L) = C^2·L < L^2`. This does not by itself prove the full divisibility conjecture.

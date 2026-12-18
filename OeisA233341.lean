@@ -20,6 +20,11 @@ This file contains `sorry`-free, Lean 4 kernel-verified proofs of:
   complete proofs of the `d = 1` and `d = 2` cases (`2 ∣ a(n)` for every even `n ≥ 2`)
 - `main_of_const_step_ap`: arbitrarily long coprime-step arithmetic progressions in `a(n)`
   imply the full conjecture for all `d ≥ 1`
+- `unbounded_gpf`: the greatest prime factors `gpf (a n)` are unbounded
+- `exists_gt_lt_r_succ`: infinitely many consecutive links are broken (`a n < r (a (n+1))`)
+- `tight_triple_avoid_three`, `isLeast_of_forward_gap`, `main_d_three_of_forward_gap`,
+  `isLeast_succ_iff_preimage_gap`: structural restrictions on triples avoiding `3` and a
+  forward-gap sufficient condition for the `d = 3` case
 
 The full conjecture for `d ≥ 3` remains open.
 -/
@@ -921,5 +926,375 @@ theorem main_d_three_of_extension
   obtain ⟨hbeq, h3b⟩ :=
     isLeast_eq_prime_mul_succ_of_dvd hn hp h1 h2 hpg (by omega) h3p hdvd hle
   exact ⟨n + 1, ⟨by omega, b, h2, h3b⟩, by omega⟩
+
+
+/-- In a tight triple `r z = y`, `r y = x` where none of `x, y, z` is divisible by `3`,
+the greatest prime factor strictly increases and the two greatest prime factors sum to a
+multiple of `3`; in particular `x` and `z` share the same nonzero residue mod `3`. -/
+theorem tight_triple_avoid_three {x y z : ℕ} (hy : 2 ≤ y) (hz : 2 ≤ z)
+    (hl : r y = x) (hr : r z = y)
+    (hx3 : ¬ 3 ∣ x) (hy3 : ¬ 3 ∣ y) (hz3 : ¬ 3 ∣ z) :
+    gpf z < gpf y ∧ (gpf z + gpf y) % 3 = 0 ∧ x % 3 = z % 3 := by
+  have hrz : r z ≠ 0 := by
+    intro h0
+    rw [hr] at h0
+    omega
+  have hle : gpf z ≤ gpf (r z) := gpf_le_gpf_r hz hrz
+  rw [hr] at hle
+  have hg1 : ¬ 3 ∣ gpf y := fun h => hy3 (dvd_trans h (gpf_dvd y))
+  have hg2 : ¬ 3 ∣ gpf z := fun h => hz3 (dvd_trans h (gpf_dvd z))
+  have hpy := gpf_le_self y
+  have hpz := gpf_le_self z
+  unfold r at hl hr
+  have hx' : x + gpf y = y := by omega
+  have hz' : z = y + gpf z := by omega
+  have m3 : ∀ m : ℕ, ¬ 3 ∣ m ↔ m % 3 ≠ 0 := fun m => by omega
+  rw [m3] at hx3 hy3 hz3 hg1 hg2
+  have hmod : ∀ m : ℕ, m % 3 = 0 ∨ m % 3 = 1 ∨ m % 3 = 2 := fun m => by omega
+  rcases hmod (gpf y) with ha | ha | ha <;> rcases hmod (gpf z) with hb | hb | hb <;>
+    rcases hmod y with hym | hym | hym <;> omega
+
+
+/-- Forward gap certificate: if `m = a(n)` is the least witness of `ZeroAfter n`,
+`u` is the least preimage of `m` under `r`, and every larger witness `y` of
+`ZeroAfter n` satisfies `u ≤ y + 2`, then `u` is the least witness of
+`ZeroAfter (n + 1)`. -/
+theorem isLeast_of_forward_gap {n m u : ℕ} (hn : 1 ≤ n)
+    (hm : IsLeast {x | ZeroAfter n x} m)
+    (hu : IsLeast {x | r x = m} u)
+    (hgap : ∀ y, ZeroAfter n y → m < y → u ≤ y + 2) :
+    IsLeast {x | ZeroAfter (n + 1) x} u := by
+  have hru : r u = m := hu.1
+  have hmne : m ≠ 0 := by
+    have h := hm.1.2 0 (by omega)
+    simpa using h
+  have hu_ne0 : u ≠ 0 := by
+    intro h0
+    subst h0
+    rw [r_zero] at hru
+    exact hmne hru.symm
+  have hzu : ZeroAfter n (r u) := by
+    rw [hru]
+    exact hm.1
+  refine ⟨(zeroAfter_succ_iff hu_ne0).mpr hzu, ?_⟩
+  intro b hb
+  have hb_ne0 : b ≠ 0 := by
+    intro h0
+    subst h0
+    have h := hb.2 0 (by omega)
+    simp at h
+  have hb_ne1 : b ≠ 1 := by
+    intro h1
+    subst h1
+    have h := hb.2 1 (by omega)
+    simp [r_one] at h
+  have hb2 : 2 ≤ b := by omega
+  have hrb : ZeroAfter n (r b) := (zeroAfter_succ_iff hb_ne0).mp hb
+  have hle : m ≤ r b := hm.2 hrb
+  rcases eq_or_lt_of_le hle with heq | hlt
+  · exact hu.2 heq.symm
+  · have hg := hgap (r b) hrb hlt
+    have hgpf2 : 2 ≤ gpf b := (gpf_prime_of_two_le hb2).two_le
+    have hgpfle : gpf b ≤ b := gpf_le_self b
+    have hrdef : r b = b - gpf b := rfl
+    omega
+
+/-- Conditional `d = 3` case from forward gap certificates: if arbitrarily large
+indices `n` admit a least witness `m` of `ZeroAfter n`, a least preimage `u` of `m`
+satisfying the forward gap bound, and `3 ∣ u`, then `3` divides infinitely many
+terms `a(n)`. -/
+theorem main_d_three_of_forward_gap
+    (hfg : ∀ N : ℕ, ∃ n m u : ℕ, N < n ∧ 1 ≤ n ∧
+      IsLeast {x | ZeroAfter n x} m ∧
+      IsLeast {x | r x = m} u ∧
+      (∀ y, ZeroAfter n y → m < y → u ≤ y + 2) ∧ 3 ∣ u) :
+    {n : ℕ | 1 ≤ n ∧ ∃ m, IsLeast {m | ZeroAfter n m} m ∧ 3 ∣ m}.Infinite := by
+  rw [Set.infinite_iff_exists_gt]
+  intro N
+  obtain ⟨n, m, u, hN, hn, hm, hu, hgap, h3u⟩ := hfg N
+  have hu_least := isLeast_of_forward_gap hn hm hu hgap
+  exact ⟨n + 1, ⟨by omega, u, hu_least, h3u⟩, by omega⟩
+
+/-- No infinite chain of tight links: for any least-witness sequence `a`,
+there are arbitrarily large `n` with `a n < r (a (n + 1))` (the inequality
+`a n ≤ r (a (n + 1))` of `isLeast_le_r_succ` is strict infinitely often).
+Otherwise all links past `N` are tight, forcing `gpf (a k)` non-increasing
+in `k`; at its minimum `p` the values stabilize, so `a` grows by exactly `p`
+per step and `a (j + t) = a j + p * t`. Writing `a j = p * c` and choosing a
+prime `q > p` with `t = c * (q - 1)` gives `a (j + t) = p * c * q` divisible
+by `q`, contradicting `gpf (a (j + t)) = p < q`. -/
+theorem exists_gt_lt_r_succ (a : ℕ → ℕ)
+    (ha : ∀ n, 1 ≤ n → IsLeast {x | ZeroAfter n x} (a n)) (N : ℕ) :
+    ∃ n, N < n ∧ a n < r (a (n + 1)) := by
+  by_contra hcon
+  push Not at hcon
+  have htight : ∀ n, N < n → a n = r (a (n + 1)) := by
+    intro n hn
+    have h1 := isLeast_le_r_succ (by omega) (ha n (by omega)) (ha (n + 1) (by omega))
+    have h2 := hcon n hn
+    omega
+  have hne : ∀ n, 1 ≤ n → a n ≠ 0 := by
+    intro n hn
+    have h := (ha n hn).1.2 0 (by omega)
+    simpa using h
+  have hge2 : ∀ n, 2 ≤ n → 2 ≤ a n := by
+    intro n hn
+    have hne0 := hne n (by omega)
+    rcases Nat.eq_zero_or_pos (a n) with h0 | hpos
+    · exact absurd h0 hne0
+    · rcases eq_or_lt_of_le (Nat.succ_le_of_lt hpos) with h1 | hlt
+      · exfalso
+        have hz := (ha n (by omega)).1.2 1 (by omega)
+        rw [← h1] at hz
+        exact hz (by simp [r_one])
+      · exact hlt
+  have hmono : ∀ k, N + 1 ≤ k → gpf (a (k + 1)) ≤ gpf (a k) := by
+    intro k hk
+    have ht := htight k (by omega)
+    have h2 : 2 ≤ a (k + 1) := hge2 (k + 1) (by omega)
+    have hrne : r (a (k + 1)) ≠ 0 := by
+      rw [← ht]
+      exact hne k (by omega)
+    have hgl := gpf_le_gpf_r h2 hrne
+    rw [← ht] at hgl
+    exact hgl
+  classical
+  have hne_img : ∃ x, ∃ j, N + 1 ≤ j ∧ gpf (a j) = x :=
+    ⟨gpf (a (N + 1)), N + 1, le_refl _, rfl⟩
+  set p := Nat.find hne_img with hp_def
+  obtain ⟨j₁, hj₁, hgj⟩ : ∃ j, N + 1 ≤ j ∧ gpf (a j) = p := Nat.find_spec hne_img
+  have hp_min : ∀ k, N + 1 ≤ k → p ≤ gpf (a k) := by
+    intro k hk
+    exact Nat.find_min' hne_img ⟨k, hk, rfl⟩
+  have hind : ∀ t, gpf (a (j₁ + t)) = p ∧ a (j₁ + t) = a j₁ + p * t := by
+    intro t
+    induction t with
+    | zero => exact ⟨hgj, by simp⟩
+    | succ t iht =>
+      obtain ⟨hg, hval⟩ := iht
+      have ht := htight (j₁ + t) (by omega)
+      have hmono1 : gpf (a (j₁ + t + 1)) ≤ gpf (a (j₁ + t)) := hmono (j₁ + t) (by omega)
+      have hmin1 : p ≤ gpf (a (j₁ + t + 1)) := hp_min (j₁ + (t + 1)) (by omega)
+      have hidx : j₁ + (t + 1) = j₁ + t + 1 := by omega
+      rw [hg] at hmono1
+      have hgpfeq : gpf (a (j₁ + t + 1)) = p := by omega
+      rw [hidx]
+      refine ⟨hgpfeq, ?_⟩
+      have hrdef : r (a (j₁ + t + 1)) = a (j₁ + t + 1) - gpf (a (j₁ + t + 1)) := rfl
+      rw [hgpfeq] at hrdef
+      have hself := gpf_le_self (a (j₁ + t + 1))
+      rw [hgpfeq] at hself
+      have key : p * (t + 1) = p * t + p := by ring
+      rw [key]
+      omega
+  have hp_dvd : p ∣ a j₁ := by
+    have h := gpf_dvd (a j₁)
+    rw [hgj] at h
+    exact h
+  obtain ⟨c, hc⟩ := hp_dvd
+  have hc1 : 1 ≤ c := by
+    rcases Nat.eq_zero_or_pos c with h0 | hpos
+    · rw [h0, mul_zero] at hc
+      exact absurd hc (hne j₁ (by omega))
+    · exact hpos
+  obtain ⟨q, hqge, hqprime⟩ := Nat.exists_infinite_primes (p + 1)
+  have hq1 : 1 ≤ q := hqprime.one_le
+  set t := c * (q - 1) with ht_def
+  obtain ⟨hgpft, hvalt⟩ := hind t
+  have hqq : (q - 1) + 1 = q := Nat.sub_add_cancel hq1
+  have hexpand : a j₁ + p * t = p * c * q := by
+    calc a j₁ + p * t = p * c + p * (c * (q - 1)) := by rw [hc, ht_def]
+    _ = p * c * ((q - 1) + 1) := by ring
+    _ = p * c * q := by rw [hqq]
+  have hq_mem : q ∈ (a (j₁ + t)).primeFactors := by
+    apply Nat.mem_primeFactors.mpr
+    refine ⟨hqprime, ?_, ?_⟩
+    · rw [hvalt, hexpand]
+      exact ⟨p * c, by ring⟩
+    · exact hne (j₁ + t) (by omega)
+  have hqle := le_gpf_of_mem_primeFactors hq_mem
+  rw [hgpft] at hqle
+  omega
+
+/-- Preimage-gap characterization of the least witness at depth `n + 1` without any
+reference to `a (n + 1)`: for `u > 0` with `ZeroAfter n (r u)`, `u` is the least
+witness of `ZeroAfter (n + 1)` iff every smooth prime extension `y + p` of a
+witness `y` of depth `n` lying at least `3` below `u` (`y + 2 < u`) satisfies
+`u ≤ y + p`. Forward uses `r_eq_iff` to exhibit `y + p` as a competitor; backward
+writes any competitor `b` as `r b + p` via `r_eq_iff` and either applies the
+hypothesis (when `r b + 2 < u`) or uses `p ≥ 2`. -/
+theorem isLeast_succ_iff_preimage_gap {n u : ℕ} (hn : 1 ≤ n) (hu0 : 0 < u)
+    (hu : ZeroAfter n (r u)) :
+    IsLeast {x | ZeroAfter (n + 1) x} u ↔
+      ∀ y, ZeroAfter n y → y + 2 < u → ∀ p : ℕ, p.Prime → p ∣ y →
+        (∀ q ∈ (y / p + 1).primeFactors, q ≤ p) → u ≤ y + p := by
+  have hu_ne0 : u ≠ 0 := by omega
+  have hmem : ZeroAfter (n + 1) u := (zeroAfter_succ_iff hu_ne0).mpr hu
+  constructor
+  · intro hleast y hy hgap p hp hdvd hsm
+    have hy1 : 1 ≤ y := by
+      have hz := hy.2 0 (by omega)
+      exact Nat.pos_of_ne_zero (fun h0 => hz (by simp [h0]))
+    have hx0 : y + p ≠ 0 := by positivity
+    have hrxy : r (y + p) = y := by
+      rw [r_eq_iff hy1]
+      exact ⟨p, hp, hdvd, rfl, hsm⟩
+    have hcomp : ZeroAfter (n + 1) (y + p) := by
+      apply (zeroAfter_succ_iff hx0).mpr
+      rw [hrxy]
+      exact hy
+    exact hleast.2 hcomp
+  · intro hgap
+    refine ⟨hmem, ?_⟩
+    intro b hb
+    have hb0 : b ≠ 0 := by
+      intro h0
+      subst h0
+      have h := hb.2 0 (by omega)
+      simp at h
+    have hrb : ZeroAfter n (r b) := (zeroAfter_succ_iff hb0).mp hb
+    have hrb_ne0 : r b ≠ 0 := by
+      have h := hrb.2 0 (by omega)
+      simpa using h
+    have hy1 : 1 ≤ r b := Nat.pos_of_ne_zero hrb_ne0
+    have hrewrite := (r_eq_iff hy1).mp rfl
+    obtain ⟨p, hp, hdvd, hbeq, hsm⟩ := hrewrite
+    by_cases hclose : r b + 2 < u
+    · have := hgap (r b) hrb hclose p hp hdvd hsm
+      omega
+    · have hp2 := hp.two_le
+      omega
+
+
+/-! ### Unbounded greatest prime factors -/
+
+/-- Doubling the cut-off `N` to `N^2` only adds one factor `2^(#k.primesBelow)`. -/
+lemma smoothNumbersUpTo_sq_card_le (N k : ℕ) :
+    (Nat.smoothNumbersUpTo (N ^ 2) k).card ≤
+      2 ^ k.primesBelow.card * (Nat.smoothNumbersUpTo N k).card := by
+  classical
+  let f : Finset ℕ × ℕ → ℕ := fun x => x.2 ^ 2 * x.1.prod id
+  have hsub : Nat.smoothNumbersUpTo (N ^ 2) k ⊆
+      Finset.image f (k.primesBelow.powerset ×ˢ Nat.smoothNumbersUpTo N k) := by
+    intro n hn
+    rw [Nat.mem_smoothNumbersUpTo] at hn
+    obtain ⟨hle, hsm⟩ := hn
+    obtain ⟨s, hs, m, hnm⟩ := Nat.eq_prod_primes_mul_sq_of_mem_smoothNumbers hsm
+    have hm_dvd_n : m ∣ n := by
+      rw [hnm]
+      exact ⟨m * s.prod id, by ring⟩
+    have hm_sm : m ∈ Nat.smoothNumbers k := Nat.mem_smoothNumbers_of_dvd hsm hm_dvd_n
+    have hPpos : 0 < s.prod id := by
+      apply Finset.prod_pos
+      intro p hp
+      have hpmem : p ∈ k.primesBelow := Finset.mem_powerset.mp hs hp
+      exact (Nat.prime_of_mem_primesBelow hpmem).pos
+    have hm2_le : m ^ 2 ≤ n := by
+      rw [hnm]
+      exact Nat.le_mul_of_pos_right (m ^ 2) hPpos
+    have hm_le_N : m ≤ N := by
+      by_contra hnot
+      have hNlt : N < m := lt_of_not_ge hnot
+      have hsucc : N + 1 ≤ m := by omega
+      have hsq : (N + 1) ^ 2 ≤ m ^ 2 := Nat.pow_le_pow_left hsucc 2
+      have hcontra : (N + 1) ^ 2 ≤ N ^ 2 := le_trans hsq (le_trans hm2_le hle)
+      nlinarith
+    have hmT : m ∈ Nat.smoothNumbersUpTo N k := by
+      rw [Nat.mem_smoothNumbersUpTo]
+      exact ⟨hm_le_N, hm_sm⟩
+    rw [Finset.mem_image]
+    exact ⟨(s, m), Finset.mem_product.mpr ⟨hs, hmT⟩, hnm.symm⟩
+  calc (Nat.smoothNumbersUpTo (N ^ 2) k).card
+      ≤ (Finset.image f (k.primesBelow.powerset ×ˢ Nat.smoothNumbersUpTo N k)).card :=
+        Finset.card_le_card hsub
+    _ ≤ (k.primesBelow.powerset ×ˢ Nat.smoothNumbersUpTo N k).card := Finset.card_image_le
+    _ = 2 ^ k.primesBelow.card * (Nat.smoothNumbersUpTo N k).card := by
+        rw [Finset.card_product, Finset.card_powerset]
+
+/-- The least preimages `a n` have unbounded greatest prime factor. -/
+theorem unbounded_gpf (a : ℕ → ℕ)
+    (ha : ∀ n, 1 ≤ n → IsLeast {x | ZeroAfter n x} (a n)) :
+    ∀ B, ∃ n, 1 ≤ n ∧ B < gpf (a n) := by
+  classical
+  intro B
+  by_contra h
+  push Not at h
+  have ha_le_sq : ∀ n, 1 ≤ n → a n ≤ n ^ 2 := by
+    intro n hn
+    obtain ⟨m, hm, hle⟩ := exists_zeroAfter_le_sq hn
+    exact le_trans ((ha n hn).2 hm) hle
+  have hstep : ∀ t, 1 ≤ t → a t < a (t + 1) := by
+    intro t ht
+    exact isLeast_strictMono ht (ha t ht) (ha (t + 1) (by omega))
+  have hmono : ∀ x y, 1 ≤ x → x < y → a x < a y := by
+    intro x y hx
+    induction y with
+    | zero => intro hxy; omega
+    | succ y ih =>
+        intro hxy
+        rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hxy) with hlt | heq
+        · exact lt_trans (ih hlt) (hstep y (by omega))
+        · rw [heq]
+          exact hstep y (by omega)
+  let k := B + 1
+  let C := 2 ^ k.primesBelow.card
+  let L := C * C + 1
+  have hC2pos : 0 < C * C := by positivity
+  have hLpos : 0 < L := by dsimp [L]; omega
+  let T := (Finset.range (L ^ 2)).image (fun i => a (i + 1))
+  have hTinj : Set.InjOn (fun i => a (i + 1)) (↑(Finset.range (L ^ 2)) : Set ℕ) := by
+    intro i hi j hj hij
+    simp only [Finset.mem_coe, Finset.mem_range] at hi hj
+    by_contra hne
+    rcases lt_or_gt_of_ne hne with hlt | hgt
+    · have hlt' := hmono (i + 1) (j + 1) (by omega) (by omega)
+      exact absurd hij (ne_of_lt hlt')
+    · have hgt' := hmono (j + 1) (i + 1) (by omega) (by omega)
+      exact absurd hij.symm (ne_of_lt hgt')
+  have hTcard : T.card = L ^ 2 := by
+    simp [T, Finset.card_image_of_injOn hTinj]
+  have hTsub : T ⊆ Nat.smoothNumbersUpTo ((L ^ 2) ^ 2) k := by
+    intro x hx
+    rw [Finset.mem_image] at hx
+    obtain ⟨i, hi, rfl⟩ := hx
+    rw [Finset.mem_range] at hi
+    have hi1 : 1 ≤ i + 1 := by omega
+    have hle1 : a (i + 1) ≤ (i + 1) ^ 2 := ha_le_sq (i + 1) hi1
+    have hiL : i + 1 ≤ L ^ 2 := by omega
+    have hle2 : (i + 1) ^ 2 ≤ (L ^ 2) ^ 2 := Nat.pow_le_pow_left hiL 2
+    have ha_ne0 : a (i + 1) ≠ 0 := by
+      have hz := (ha (i + 1) hi1).1.2 0 (by omega)
+      simpa using hz
+    rw [Nat.mem_smoothNumbersUpTo]
+    refine ⟨le_trans hle1 hle2, ?_⟩
+    rw [Nat.mem_smoothNumbers']
+    intro p hp hdvd
+    have hple : p ≤ gpf (a (i + 1)) :=
+      le_gpf_of_mem_primeFactors (Nat.mem_primeFactors.mpr ⟨hp, hdvd, ha_ne0⟩)
+    have hbg : gpf (a (i + 1)) ≤ B := h (i + 1) hi1
+    have hk : k = B + 1 := rfl
+    omega
+  have hcard1 : L ^ 2 ≤ (Nat.smoothNumbersUpTo ((L ^ 2) ^ 2) k).card := by
+    have hc := Finset.card_le_card hTsub
+    rwa [hTcard] at hc
+  have hbase : (Nat.smoothNumbersUpTo (L ^ 2) k).card ≤ C * L := by
+    have h := Nat.smoothNumbersUpTo_card_le (L ^ 2) k
+    rw [Nat.sqrt_eq'] at h
+    simpa [C] using h
+  have hbound : (Nat.smoothNumbersUpTo ((L ^ 2) ^ 2) k).card ≤ C * (C * L) := by
+    calc (Nat.smoothNumbersUpTo ((L ^ 2) ^ 2) k).card
+        ≤ 2 ^ k.primesBelow.card * (Nat.smoothNumbersUpTo (L ^ 2) k).card :=
+          smoothNumbersUpTo_sq_card_le (L ^ 2) k
+      _ = C * (Nat.smoothNumbersUpTo (L ^ 2) k).card := by rfl
+      _ ≤ C * (C * L) := mul_le_mul_of_nonneg_left hbase (Nat.zero_le C)
+  have hcontra : L ^ 2 ≤ C * C * L := by
+    calc L ^ 2 ≤ (Nat.smoothNumbersUpTo ((L ^ 2) ^ 2) k).card := hcard1
+      _ ≤ C * (C * L) := hbound
+      _ = C * C * L := by ring
+  have hlt : C * C * L < L ^ 2 := by
+    have hC2lt : C * C < L := by dsimp [L]; omega
+    calc C * C * L < L * L := Nat.mul_lt_mul_of_pos_right hC2lt hLpos
+      _ = L ^ 2 := by ring
+  exact (not_lt_of_ge hcontra) hlt
 
 end OeisA233341
