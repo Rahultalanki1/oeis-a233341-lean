@@ -55,6 +55,15 @@ This file contains `sorry`-free, Lean 4 kernel-verified proofs of:
   the next prime after `P` and `g = P - q`, if `q ≤ n` and `n + g < r` then
   `(n + g) * q` is a `ZeroAfter n` witness strictly below `n * P`, so depth `n` has
   no pure least record
+- `zeroAfter_two_phase_ladder`, `zeroAfter_two_phase_ladder_of_le`: the generalized
+  two-phase prime ladder — for primes `p < P` with `p ∣ t`, if the cofactor
+  interval `P * (t / p) + i` (`1 ≤ i ≤ L`) is `p`-smooth and every `1 ≤ j ≤ t` is
+  `P`-smooth (automatic when `t ≤ P`), then `p * L + P * t` is a
+  `ZeroAfter (L + t)` witness: `L` first-phase steps subtracting `p` followed by
+  `t` terminal steps subtracting `P`
+- `isLeast_lt_two_phase_ladder`: under the ladder hypotheses at depth `n = L + t`,
+  every least witness satisfies `a(n) < n * P` — a pure-record obstruction by the
+  two-phase ladder, strictly smaller than `n * P` by `(P - p) * L > 0`
 
 The full conjecture for `d ≥ 3` remains open.
 -/
@@ -2102,5 +2111,79 @@ theorem dvd_three_of_two_phase_lengths {m p q L0 L1 : ℕ}
     (h0 : 3 ∣ L0) (h1 : 3 ∣ L1) (hm : m = p * L0 + q * L1) : 3 ∣ m := by
   rw [hm]
   exact Nat.dvd_add (dvd_mul_of_dvd_right h0 p) (dvd_mul_of_dvd_right h1 q)
+
+/-! ### Generalized two-phase prime ladder -/
+
+/-- Generalized two-phase ladder witness: primes `p`, `P` with `p < P`, positive
+`t, L` with `p ∣ t`, and writing `c = P * (t / p)`, if every cofactor `c + i` for
+`1 ≤ i ≤ L` is `p`-smooth and every `1 ≤ j ≤ t` has all prime factors `≤ P`
+(automatic when `t ≤ P`), then `m = p * L + P * t` reaches `0` after exactly
+`L + t` steps: `L` initial steps subtracting `p` descend the cofactor onto
+`P * t`, and the remaining `t` terminal steps subtract `P`. This strictly
+generalizes `zeroAfter_of_smooth_cofactors`, which is the case `t = p`. -/
+theorem zeroAfter_two_phase_ladder {p P t L : ℕ} (hp : p.Prime) (hP : P.Prime)
+    (_hpP : p < P) (ht : 1 ≤ t) (_hL : 1 ≤ L) (hpdt : p ∣ t)
+    (hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (P * (t / p) + i).primeFactors, q' ≤ p)
+    (hterm : ∀ j, 1 ≤ j → j ≤ t → ∀ q' ∈ j.primeFactors, q' ≤ P) :
+    ZeroAfter (L + t) (p * L + P * t) := by
+  set c := P * (t / p) with hcdef
+  have h1 : p * (t / p) = t := Nat.mul_div_cancel' hpdt
+  have hpc : p * c = P * t := by
+    calc p * c = P * (p * (t / p)) := by rw [hcdef]; ring
+    _ = P * t := by rw [h1]
+  have hstart : p * (c + L) = p * L + P * t := by
+    rw [mul_add, ← hpc]
+    ring
+  have hiter : ∀ k, k ≤ L → r^[k] (p * (c + L)) = p * (c + L - k) :=
+    iterate_prime_mul_smooth hp L hsm
+  have hiterL : r^[L] (p * (c + L)) = p * c := by
+    have h := hiter L (le_refl L)
+    rw [Nat.add_sub_cancel] at h
+    exact h
+  have hne : ∀ j < L, r^[j] (p * (c + L)) ≠ 0 := by
+    intro j hj
+    rw [hiter j (Nat.le_of_lt hj)]
+    have hcpos : 0 < c :=
+      Nat.mul_pos hP.pos (Nat.div_pos (Nat.le_of_dvd ht hpdt) hp.pos)
+    have hpos3 : 0 < c + L - j := by omega
+    exact Nat.mul_ne_zero hp.ne_zero hpos3.ne'
+  have hphase2 : ZeroAfter t (p * c) := by
+    rw [hpc]
+    exact zeroAfter_prime_mul hP ht hterm
+  rw [← hstart]
+  exact zeroAfter_add hiterL hne hphase2
+
+/-- Special case of the two-phase ladder with automatic terminal smoothness:
+when `t ≤ P` every `j ≤ t` is trivially `P`-smooth. -/
+theorem zeroAfter_two_phase_ladder_of_le {p P t L : ℕ} (hp : p.Prime) (hP : P.Prime)
+    (hpP : p < P) (ht : 1 ≤ t) (htP : t ≤ P) (hL : 1 ≤ L) (hpdt : p ∣ t)
+    (hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (P * (t / p) + i).primeFactors, q' ≤ p) :
+    ZeroAfter (L + t) (p * L + P * t) := by
+  apply zeroAfter_two_phase_ladder hp hP hpP ht hL hpdt hsm
+  intro j hj1 hj2 q' hq'
+  have hd := Nat.dvd_of_mem_primeFactors hq'
+  have hle : q' ≤ j := Nat.le_of_dvd hj1 hd
+  omega
+
+/-- Pure-witness obstruction by a two-phase ladder: if the ladder hypotheses hold
+at depth `n = L + t` with terminal prime `P`, then every least witness satisfies
+`a(n) < n * P`, since the ladder value `p * L + P * t` is strictly smaller than
+`n * P = P * L + P * t` by `(P - p) * L > 0`. -/
+theorem isLeast_lt_two_phase_ladder {p P t L n m₀ : ℕ} (hp : p.Prime) (hP : P.Prime)
+    (hpP : p < P) (ht : 1 ≤ t) (hL : 1 ≤ L) (hpdt : p ∣ t) (hn : n = L + t)
+    (hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (P * (t / p) + i).primeFactors, q' ≤ p)
+    (hterm : ∀ j, 1 ≤ j → j ≤ t → ∀ q' ∈ j.primeFactors, q' ≤ P)
+    (hm : IsLeast {m | ZeroAfter n m} m₀) :
+    m₀ < n * P := by
+  subst hn
+  have hz : ZeroAfter (L + t) (p * L + P * t) :=
+    zeroAfter_two_phase_ladder hp hP hpP ht hL hpdt hsm hterm
+  have hle : m₀ ≤ p * L + P * t := hm.2 hz
+  have hlt : p * L + P * t < (L + t) * P := by
+    have he : (L + t) * P = P * L + P * t := by ring
+    rw [he]
+    have h2 : p * L < P * L := Nat.mul_lt_mul_of_pos_right hpP hL
+    omega
+  omega
 
 end OeisA233341

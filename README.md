@@ -310,3 +310,58 @@ The window reformulation shifts the problem but does not solve it: a pure record
 but the absence of any smaller competing witness — precisely the minimality question
 that makes the conjecture hard. Whether infinitely many window indices `n` with
 `3 ∣ n` are pure remains open and is now the sharpest form of the `d = 3` bottleneck.
+
+## Generalized two-phase ladders and window minimality (December 18, 2026)
+
+### Lean-verified theorems
+
+Three new `sorry`-free theorems in `OeisA233341.lean`:
+
+- `zeroAfter_two_phase_ladder`: the generalized two-phase prime ladder. For primes
+  `p < P` with `p ∣ t`, writing `c = P * (t / p)`, if every cofactor `c + i` for
+  `1 ≤ i ≤ L` is `p`-smooth and every `1 ≤ j ≤ t` has all prime factors `≤ P`,
+  then `m = p * L + P * t` reaches `0` after exactly `L + t` steps: `L` first-phase
+  steps subtracting `p` descend the cofactor onto `P * t`, and the remaining `t`
+  terminal steps subtract `P`. This strictly generalizes the earlier
+  `zeroAfter_of_smooth_cofactors` (the case `t = p`).
+- `zeroAfter_two_phase_ladder_of_le`: the special case `t ≤ P`, in which terminal
+  smoothness is automatic since every `j ≤ t ≤ P` is trivially `P`-smooth.
+- `isLeast_lt_two_phase_ladder`: pure-record obstruction — under the ladder
+  hypotheses at depth `n = L + t`, every least witness satisfies `a(n) < n * P`,
+  since the ladder value `p * L + P * t` is strictly smaller than `n * P` by
+  `(P - p) * L > 0`.
+
+### Finite-data observations
+
+> **Finite-data caveat.** Everything in this subsection is an exact finite-data
+> observation on the 22,366-term census (`a(22,366) = 499,857,734`); none of it
+> establishes unbounded behavior or constitutes a proof.
+
+- In-window indices with `3 ∣ n`: **4,662** total; **1,230 pure (26.4%)** and
+  **3,432 non-pure**.
+- Every non-pure in-window winner has first-phase prime `p0 < q` (the previous
+  prime): **3,432 of 3,432** cases.
+- Dominant terminal-prime-`P` two-phase winners have first-phase length `L0 ≤ 20`
+  throughout the census, with `L0 = 1` in **1,122 of 2,608** cases.
+- The original gap witness `q(n + g)` is exact for `a(n)` in **0 of 3,432** non-pure
+  window cases at `3 ∣ n` — the two-phase ladder, not the gap witness, supplies the
+  winning non-pure values.
+- Two-phase winners with terminal `P`: `qmax = P` in **2,271 (66%)** and
+  `qmax < P` in **1,161 (34%)** of cases.
+- Universal transition divisibility `p_i ∣ c_{i+1}` observed at **40,997 of 40,997**
+  phase transitions — a finite-census check of the existing general transition
+  structure, not a new Lean theorem.
+- The sharp two-phase criterion (`3 ∣ m ↔ q % 3 = p % 3 ∨ 3 ∣ L0`) had **0
+  mismatches on 2,114 cases**; avoiding cases use both residues `{1, 2}` mod 3
+  (**1,718 of 1,718** non-pure window cases), consistent with the proved theorems
+  `avoid_three_both_residues_of_no_three` and `dvd_three_iff_two_phase`.
+- The purity rate is flat at roughly **24–26%** across octaves and across window
+  positions.
+
+### Honest bottleneck statement
+
+Purity at depth `n` requires the simultaneous nonexistence of **all** short
+smooth-cofactor ladder witnesses — two-phase, recursive multi-phase, and gpf-drop —
+and no local modular selector is known. This is a finite-data/structural
+observation, not a proof of infinitude: the census constrains the shape of the
+competition but says nothing about asymptotic behavior.
