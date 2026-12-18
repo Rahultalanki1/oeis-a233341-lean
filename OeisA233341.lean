@@ -2222,4 +2222,103 @@ theorem isLeast_lt_two_phase_ladder {p P t L n m₀ : ℕ} (hp : p.Prime) (hP : 
     omega
   omega
 
+/-! ### Sylvester–Schur-type phase-length bounds
+
+The full Sylvester–Schur theorem — the product of `L` consecutive integers each
+exceeding `L` has a prime factor exceeding `L` — is not currently in Mathlib.
+The elementary covering argument below proves the strictly weaker but already
+useful fact that a run of `p`-smooth consecutive integers cannot span a complete
+residue system of any prime `q > p`: among any `q` consecutive integers one is
+divisible by `q`, forcing `q` into the prime factors of a `p`-smooth integer.
+This yields the sharp conditional bound `L < q` for every prime `q` with
+`p < q` (hence `L` is smaller than the next prime after `p`) and the
+unconditional Bertrand bound `L < 2 * p`. -/
+
+/-- Division covering lemma: among the `q` consecutive integers `c + 1, …, c + q`
+one is divisible by `q` — namely `i = q - c % q`. -/
+theorem exists_dvd_of_mem_Icc_add {q : ℕ} (hq : 0 < q) (c : ℕ) :
+    ∃ i ∈ Finset.Icc 1 q, q ∣ c + i := by
+  have hmod := Nat.mod_lt c hq
+  refine ⟨q - c % q, ?_, ?_⟩
+  · rw [Finset.mem_Icc]
+    rcases eq_zero_or_pos (c % q) with h | h <;> omega
+  · rcases eq_zero_or_pos (c % q) with h | h
+    · simp only [h, Nat.sub_zero]
+      exact Nat.dvd_add (Nat.dvd_iff_mod_eq_zero.mpr h) (dvd_refl q)
+    · have h2 : c = q * (c / q) + c % q := (Nat.div_add_mod c q).symm
+      have h3 : c + (q - c % q) = q * (c / q) + q := by omega
+      rw [h3]
+      exact Nat.dvd_add (dvd_mul_right q (c / q)) (dvd_refl q)
+
+/-- Prime-free-interval obstruction to smooth covering intervals: if `q` is prime
+and every integer in `c + 1, …, c + L` is `p`-smooth, then `L < q` or `q ≤ p`.
+Indeed if `q ≤ L` the interval contains the `q` consecutive integers
+`c + 1, …, c + q`, one of which is divisible by `q`; since that integer is at
+least `q ≥ 2`, the prime `q` occurs among its prime factors, forcing `q ≤ p`
+by smoothness. -/
+theorem smooth_interval_lt_prime {p q c L : ℕ} (hqprime : q.Prime)
+    (hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (c + i).primeFactors, q' ≤ p) :
+    L < q ∨ q ≤ p := by
+  by_cases hqL : q ≤ L
+  swap
+  · exact Or.inl (Nat.lt_of_not_ge hqL)
+  · obtain ⟨i, hi, hdvd⟩ := exists_dvd_of_mem_Icc_add hqprime.pos c
+    rw [Finset.mem_Icc] at hi
+    have hci : 2 ≤ c + i := by
+      have h2q : 2 ≤ q := hqprime.two_le
+      have hdq : c + i ≥ q := Nat.le_of_dvd (by omega) hdvd
+      omega
+    have hmem : q ∈ (c + i).primeFactors :=
+      Nat.mem_primeFactors.mpr ⟨hqprime, hdvd, by omega⟩
+    exact Or.inr (hsm i hi.1 (le_trans hi.2 hqL) q hmem)
+
+/-- Sylvester-type first-phase-length bound: a covering interval of `p`-smooth
+consecutive integers `c + 1, …, c + L` satisfies `L < q` for every prime
+`q > p` — in particular `L` is smaller than the least prime strictly above `p`.
+This is the elementary special case of the Sylvester–Schur principle relevant
+to two-phase ladder cofactor intervals (with `c = P * (t / p)`). -/
+theorem two_phase_ladder_length_lt_prime {p q c L : ℕ} (hqprime : q.Prime)
+    (hpq : p < q)
+    (hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (c + i).primeFactors, q' ≤ p) :
+    L < q := by
+  have h := smooth_interval_lt_prime (p := p) (c := c) (L := L) hqprime hsm
+  rcases h with h | h
+  · exact h
+  · omega
+
+/-- Bertrand corollary: every covering interval of `p`-smooth consecutive
+integers satisfies `L < 2 * p`, since Bertrand's postulate supplies a prime
+`q` with `p < q ≤ 2 * p` and the covering argument forces `L < q`. -/
+theorem two_phase_ladder_length_lt_two_mul {p c L : ℕ} (_hp : p.Prime)
+    (hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (c + i).primeFactors, q' ≤ p) :
+    L < 2 * p := by
+  obtain ⟨q, hqprime, hpg, hq2p⟩ := Nat.bertrand p _hp.ne_zero
+  rcases smooth_interval_lt_prime hqprime hsm with h | h
+  · omega
+  · omega
+
+/-- First-phase-prime depth exclusion: in the strict two-phase ladder regime
+`p ∣ t` with first-phase length `L < p`, the first-phase prime `p` cannot divide
+the depth `n = L + t`, since `p ∣ t` and `p ∣ L + t` would force `p ∣ L` with
+`0 < L < p`. -/
+theorem two_phase_ladder_prime_not_dvd_depth {p t L : ℕ} (_hp : p.Prime)
+    (hpdt : p ∣ t) (hLp : L < p) (hL : 1 ≤ L) :
+    ¬ p ∣ L + t := by
+  intro hdvd
+  have hsub : p ∣ L := by
+    have h1 : p ∣ (L + t) - t := Nat.dvd_sub hdvd hpdt
+    have h2 : (L + t) - t = L := by omega
+    rwa [h2] at h1
+  exact Nat.not_dvd_of_pos_of_lt hL hLp hsub
+
+/-- Three-exclusion corollary: under the strict ladder regime `L < p` with
+`p ∣ t`, if `3` divides the depth `n = L + t` then the first-phase step prime
+cannot be `3`. -/
+theorem first_prime_ne_three_of_dvd_three_depth {p t L : ℕ} (hp : p.Prime)
+    (hpdt : p ∣ t) (hLp : L < p) (hL : 1 ≤ L) (h3 : 3 ∣ L + t) :
+    p ≠ 3 := by
+  intro hpe
+  subst hpe
+  exact two_phase_ladder_prime_not_dvd_depth hp hpdt hLp hL h3
+
 end OeisA233341

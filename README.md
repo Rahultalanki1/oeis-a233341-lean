@@ -401,3 +401,46 @@ finite-range facts only; they neither prove nor disprove that some propagation
 rule holds asymptotically, and they are **not** evidence for or against the
 conjecture itself — only a negative result on the specific elementary
 propagation routes tested.
+## Sylvester-type covering bounds and first-phase-prime exclusion (December 18, 2026)
+
+### Lean-verified theorems
+
+Six new `sorry`-free theorems in `OeisA233341.lean` establish elementary
+Sylvester–Schur-type phase-length bounds and their depth-divisibility
+corollaries:
+
+- `exists_dvd_of_mem_Icc_add`: covering lemma — among any `q` consecutive
+  integers `c + 1, …, c + q` one is divisible by `q`.
+- `smooth_interval_lt_prime`: a covering interval of `p`-smooth consecutive
+  integers satisfies `L < q` or `q ≤ p` for every prime `q`; the full
+  Sylvester–Schur theorem is not in Mathlib, but the elementary covering
+  argument suffices for this weaker form.
+- `two_phase_ladder_length_lt_prime`: conditional sharp bound — every
+  `p`-smooth covering interval satisfies `L < q` for every prime `q > p`,
+  so `L` is smaller than the least prime above `p`.
+- `two_phase_ladder_length_lt_two_mul`: unconditional Bertrand corollary —
+  `L < 2·p` for every `p`-smooth covering interval.
+- `two_phase_ladder_prime_not_dvd_depth`: in the strict two-phase ladder
+  regime `p ∣ t` with `L < p`, the first-phase prime `p` cannot divide the
+  depth `n = L + t` (else `p ∣ L` with `0 < L < p`).
+- `first_prime_ne_three_of_dvd_three_depth`: corollary — if `3` divides the
+  depth `n` in that regime, the first-phase step prime is not `3`.
+
+### Census confrontation (finite data only)
+
+> **Finite-data caveat.** The following are observations on the exact census
+> of least terms only; they concern no asymptotic behavior and neither prove
+> nor disprove any part of the conjecture.
+
+- The first-phase covering bound was checked against every strict two-phase
+  record in the census: the first-phase length `L₀` is strictly below the
+  next prime above the first-phase prime `p₀` in **zero violations**, exactly
+  as the verified theorem requires.
+- Consistently with `two_phase_ladder_prime_not_dvd_depth`, `p₀` does not
+  divide the depth `n` for any strict two-phase record in the census.
+- The `p₀ ≠ 3` corollary is practically vacuous in the finite data: first
+  phases with step prime `p = 3` are nearly absent among strict two-phase
+  records, so the exclusion does not yet yield any new `3`-divisibility
+  forcing mechanism. No new deterministic route to `3 ∣ a(n)` emerged from
+  combining the covering bounds with phase-residue data — a negative
+  exploitation result for these elementary bounds in this finite range.
