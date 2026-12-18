@@ -64,6 +64,8 @@ This file contains `sorry`-free, Lean 4 kernel-verified proofs of:
 - `isLeast_lt_two_phase_ladder`: under the ladder hypotheses at depth `n = L + t`,
   every least witness satisfies `a(n) < n * P` — a pure-record obstruction by the
   two-phase ladder, strictly smaller than `n * P` by `(P - p) * L > 0`
+- `dvd_of_phase_lengths`, `dvd_three_iff_phase_weighted_sum`: general multi-phase
+  length-divisibility and exact weighted-residue mod-`3` criteria
 
 The full conjecture for `d ≥ 3` remains open.
 -/
@@ -2111,6 +2113,40 @@ theorem dvd_three_of_two_phase_lengths {m p q L0 L1 : ℕ}
     (h0 : 3 ∣ L0) (h1 : 3 ∣ L1) (hm : m = p * L0 + q * L1) : 3 ∣ m := by
   rw [hm]
   exact Nat.dvd_add (dvd_mul_of_dvd_right h0 p) (dvd_mul_of_dvd_right h1 q)
+
+/-! ### General multi-phase algebra -/
+
+/-- General multi-phase length-divisibility criterion: in a weighted sum of
+phase contributions, if `d` divides every phase length, then `d` divides the
+whole contribution. This is independent of ordering or primality of the phase
+primes. -/
+theorem dvd_of_phase_lengths {d : ℕ} {ι : Type*} (s : Finset ι)
+    (p L : ι → ℕ) (hL : ∀ i ∈ s, d ∣ L i) :
+    d ∣ s.sum (fun i => p i * L i) := by
+  classical
+  apply Finset.dvd_sum
+  intro i hi
+  exact dvd_mul_of_dvd_right (hL i hi) (p i)
+
+/-- Exact multi-phase weighted mod-`3` criterion: if the step sum is represented
+as a finite sum of phase contributions `pᵢ * Lᵢ`, then divisibility of `m` by `3`
+is exactly vanishing modulo `3` of the weighted residue sum
+`∑ ((pᵢ % 3) * (Lᵢ % 3) % 3)`. The condition is algebraic: it needs no constancy or
+ordering assumptions on the phases. -/
+theorem dvd_three_iff_phase_weighted_sum {ι : Type*} (s : Finset ι)
+    (p L : ι → ℕ) {m : ℕ} (hm : m = s.sum (fun i => p i * L i)) :
+    3 ∣ m ↔ (s.sum (fun i => (p i % 3) * (L i % 3) % 3)) % 3 = 0 := by
+  have hcongr : s.sum (fun i => p i * L i) % 3 =
+      (s.sum (fun i => (p i % 3) * (L i % 3) % 3)) % 3 := by
+    calc s.sum (fun i => p i * L i) % 3
+        = (s.sum (fun i => (p i * L i) % 3)) % 3 := Finset.sum_nat_mod s 3 _
+    _ = (s.sum (fun i => (p i % 3) * (L i % 3) % 3)) % 3 := by
+      congr 1
+      apply Finset.sum_congr rfl
+      intro i _
+      exact Nat.mul_mod (p i) (L i) 3
+  rw [← Nat.dvd_iff_mod_eq_zero, hm, Nat.dvd_iff_mod_eq_zero, hcongr,
+    Nat.dvd_iff_mod_eq_zero]
 
 /-! ### Generalized two-phase prime ladder -/
 

@@ -365,3 +365,39 @@ smooth-cofactor ladder witnesses — two-phase, recursive multi-phase, and gpf-d
 and no local modular selector is known. This is a finite-data/structural
 observation, not a proof of infinitude: the census constrains the shape of the
 competition but says nothing about asymptotic behavior.
+
+## Transition recurrences, multi-phase algebra, and negative propagation search (December 19, 2026)
+
+### Lean-verified theorems
+
+Two new `sorry`-free theorems in `OeisA233341.lean` generalize the two-phase
+length criteria to arbitrary finite phase decompositions:
+
+- `dvd_of_phase_lengths`: for any finite index set, if `d` divides every phase
+  length `L i`, then `d` divides the weighted phase sum `Σ pᵢ·Lᵢ` — independent
+  of ordering or primality of the phase primes.
+- `dvd_three_iff_phase_weighted_sum`: an exact `iff` criterion. If
+  `m = Σ pᵢ·Lᵢ`, then `3 ∣ m` if and only if the weighted residue sum
+  `Σ (pᵢ % 3)·(Lᵢ % 3) % 3` vanishes modulo 3 — pure algebra needing no
+  constancy or ordering assumptions on the phases.
+
+### Negative propagation search (finite data only)
+
+> **Finite-data caveat.** Everything in the remainder of this section is a
+> finite-data observation on the exact 22,366-term census
+> (`a(22,366) = 499,857,734`); none of it establishes any unbounded behavior,
+> and none of it is a proof or disproof of the conjecture.
+
+A systematic search for deterministic propagation of 3-divisibility — rules of
+the form "`3 ∣ a(n)` forces `3 ∣ a(n + k)`" for steps `k ∈ {1, 2, 3}` (in
+particular the `n + 3`, `2n`, `3n` rescalings suggested by congruence forcing) —
+came back **negative**: no such deterministic rule exists in the census, even
+when restricted to forced congruence classes (fixed residue of `n` modulo small
+moduli or fixed phase-residue configurations). Pure extension
+(`a(n+1) = p·(n+1)` continuing a pure record `a(n) = p·n`) remains the only
+mechanism with high coverage (~90% success on eligible indices), but its roughly
+10% exception rate persists across octaves rather than decaying. These are
+finite-range facts only; they neither prove nor disprove that some propagation
+rule holds asymptotically, and they are **not** evidence for or against the
+conjecture itself — only a negative result on the specific elementary
+propagation routes tested.
