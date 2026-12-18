@@ -184,3 +184,36 @@ Four new theorems in `OeisA233341.lean` formalize the exact structural constrain
 - `tight_chain_avoid_three`: along any chain of tight links `r(f(i+1)) = f(i)` (`i < L`) with all `f(i)` avoiding divisibility by 3, `gpf(f(i+2)) < gpf(f(i+1))` whenever `i + 2 ≤ L`; consecutive avoiding-3 tight chains have strictly decreasing greatest prime factors.
 - `isLeast_eq_prime_mul_succ_sq`: square-case extension. If `1 ≤ n`, `p` prime with `5 ≤ p`, `a(n) = p²`, and `p ≤ gpf(a(n+1))`, then `a(n+1) = p(p+1)`; when `p ≡ 2 (mod 3)`, `3 ∣ a(n+1)`.
 - `main_d_three_of_exact_gap`: conditional `d = 3` theorem using the exact preimage-gap criterion `isLeast_succ_iff_preimage_gap`. The hypothesis permits blockers `y` in `(m, u-2]` when they have no valid smooth prime extension below `u`; this is strictly sharper than the crude forward-gap hypothesis of `main_d_three_of_forward_gap`.
+
+## Trajectory phases, congruence forcing, and pure records (December 18, 2026)
+
+### New Lean-verified theorems
+
+The following structural theorems were added to `OeisA233341.lean`, all `sorry`-free with only the standard axioms (`propext`, `Classical.choice`, `Quot.sound`):
+
+- `greatestPrimeAtMost` with `greatestPrimeAtMost_prime`, `prime_le_greatestPrimeAtMost`, `greatestPrimeAtMost_le`: a total definition of the largest prime `P(n) ≤ n`.
+- `zeroAfter_mul_greatestPrimeAtMost`, `isLeast_le_mul_greatestPrimeAtMost`: the pure witness `n·P(n)` always reaches zero in exactly `n` steps, so `a(n) ≤ n·P(n)`.
+- `avoid_three_gpf_lt_greatestPrimeAtMost`: avoidance pressure. If `3 ∣ n` but `3 ∤ a(n)`, then `a(n)` lies strictly below the pure witness `n·P(n)` and `gpf(a(n)) < P(n)` — the pure witness is itself divisible by 3, so any avoiding record is strictly smaller with a strictly smaller greatest prime factor.
+- `zeroAfter_terminal_two_step`, `zeroAfter_terminal_three_step`, `zeroAfter_terminal_phases`: exact terminal structure of **every** depth-`n` trajectory. The final nonzero iterate is prime `q`; the antepenultimate iterate is exactly `2q` (so the last two steps subtract the same prime `q`); for `n ≥ 3` the third-to-last step subtracts either `2` or `q`.
+- `gpf_mono_iterate`: `gpf` is non-decreasing along the whole trajectory up to the final prime.
+- `dvd_of_step_residues_congruent`, `dvd_three_of_step_residues_congruent`: congruence forcing. If every step prime of a depth-`n` trajectory is congruent to a fixed residue modulo `d` and `d ∣ n`, then `d ∣ m` (the telescoping sum `m = Σ gpf(r^j m) ≡ n·c ≡ 0` in `ZMod d`). In particular all-congruent step residues mod 3 with `3 ∣ n` force `3 ∣ m`.
+- `avoid_three_mixed_step_residues`, `avoid_three_both_residues_of_no_three`: contrapositively, any trajectory with `3 ∣ n` and `3 ∤ m` must use at least two distinct step residues mod 3; when additionally no step subtracts exactly `3`, both residues `1` and `2` must occur.
+- `pure_prime_eq_greatestPrimeAtMost`: a pure least record `a(n) = p·n` all of whose steps subtract `p` forces `p = P(n)` — the pure prime is necessarily the largest prime at most `n`.
+- `dvd_three_of_pure_extension`: if `a(n) = p·n` is pure, `p ≤ gpf(a(n+1))`, `3 ∣ n+1` and `n+1` is `p`-smooth, then `a(n+1) = p·(n+1)` is divisible by 3.
+
+### Exact phase decomposition (finite data, extended census)
+
+Unless noted otherwise, everything in the remainder of this section is a **finite-data observation** on the exact sieve extended through `m ≤ 5·10^8`, yielding 22,366 consecutive exact terms with `a(22,366) = 499,857,734`; none of it establishes any unbounded or asymptotic behavior.
+
+- Every record trajectory decomposes into maximal constant-`gpf` phases with **strictly increasing** phase primes `p_1 < p_2 < …`, lengths summing exactly to the depth (`Σ L_i = n`) and weighted sum exactly the record (`Σ p_i L_i = a(n)`): zero violations across all 22,366 terms. These two identities are finite verifications of the telescoping and monotonicity facts now proved in Lean (`gpf_mono_iterate`, `zeroAfter_eq_stepSum`) for all trajectories.
+- Pure (single-phase) records `a(n) = p·n` number **3,479** (≈ 15.6%) of the census. In every pure record with `n ≥ 2` the step prime is `p = P(n)`, consistent with the new theorem `pure_prime_eq_greatestPrimeAtMost`; and every pure record with `3 ∣ n` is divisible by 3 (since `3 ∣ n·P(n)`), consistent with congruence forcing.
+- The maximal step prime `qmax(n)` satisfies `qmax(n)/n ≥ 0.967` for all `n ≥ 100` in the census, and `qmax(n) = P(n)` in 74.2% of cases — finite evidence only.
+- `a(n)/n² > 0.9955` for all `n > 15,000` in the census — finite evidence only, no asymptotic claim.
+
+### Congruence forcing in the census
+
+Among the 7,455 indices `n ≤ 22,366` with `3 ∣ n`, exactly **3,025 (40.6%)** have all step primes congruent to a single residue mod 3; in **every one** of those cases `3 ∣ a(n)`, exactly as the proved theorem requires (this is algebraically forced, so the perfect rate is a consistency check, not evidence). Conversely, the avoiding cases (`3 ∤ a(n)`, `3 ∣ n`) always exhibit mixed step residues: 3,307 of 3,308 avoiding cases in the census use **both** residues 1 and 2 among their step primes (the single exception is a small-`n` artifact where a step subtracts exactly 3), matching `avoid_three_both_residues_of_no_three`. The phase-length-divisibility criterion (all phase lengths multiples of 3, implying `3 ∣ a(n)` since each phase contributes `p_i L_i`) is driven mostly by pure records in this range and remains a finite observation.
+
+### Pure records and the next term (finite data)
+
+In the census there are **1,055** pure indices `n` with `3 ∣ (n+1)`. In **949** of them `3 ∣ a(n+1)`; the other **106** are exceptions where the extension mechanism fails (typically because `p ≤ gpf(a(n+1))` or the `p`-smoothness of `n+1` fails, or the record at `n+1` is not the pure extension). These counts are finite-range facts only; whether the mechanism succeeds at arbitrarily large such `n` is exactly the open hypothesis of `dvd_three_of_pure_extension`/`main_d_three_of_extension`.

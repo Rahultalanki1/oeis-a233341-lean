@@ -25,6 +25,26 @@ This file contains `sorry`-free, Lean 4 kernel-verified proofs of:
 - `tight_triple_avoid_three`, `isLeast_of_forward_gap`, `main_d_three_of_forward_gap`,
   `isLeast_succ_iff_preimage_gap`: structural restrictions on triples avoiding `3` and a
   forward-gap sufficient condition for the `d = 3` case
+- `greatestPrimeAtMost`, `zeroAfter_mul_greatestPrimeAtMost`,
+  `isLeast_le_mul_greatestPrimeAtMost`: the pure prime witness `n * P` (with `P` the
+  largest prime at most `n`) always has depth exactly `n`, so `a(n) ≤ n * P`
+- `avoid_three_gpf_lt_greatestPrimeAtMost`: avoidance pressure — if `3 ∣ n` but
+  `3 ∤ a(n)`, then `gpf (a n) < P` and `a n` lies strictly below the pure witness
+- `zeroAfter_terminal_two_step`, `zeroAfter_terminal_three_step`,
+  `zeroAfter_terminal_phases`: terminal phase structure — the final iterate is prime
+  `q`, the antepenultimate iterate is exactly `2 * q` (so the last two steps subtract
+  the same prime), and the third-to-last step subtracts `2` or `q`
+- `gpf_mono_iterate`: `gpf` is non-decreasing along the whole trajectory
+- `dvd_of_step_residues_congruent`, `dvd_three_of_step_residues_congruent`:
+  congruence forcing — if all subtracted primes share one residue modulo `d` and
+  `d ∣ n`, then `d ∣ m` (telescoping in `ZMod d`)
+- `avoid_three_mixed_step_residues`, `avoid_three_both_residues_of_no_three`:
+  trajectories avoiding `3` at depth divisible by `3` must mix step residues, using
+  both residues `1` and `2` when no step subtracts exactly `3`
+- `pure_prime_eq_greatestPrimeAtMost`: pure least records `a(n) = p * n` all of
+  whose steps subtract `p` force `p = greatestPrimeAtMost n`
+- `dvd_three_of_pure_extension`: pure records at depth `n` with `3 ∣ n + 1` extend
+  to `a(n + 1)` divisible by `3` under the smoothness and `gpf` hypotheses
 
 The full conjecture for `d ≥ 3` remains open.
 -/
@@ -1432,5 +1452,408 @@ theorem main_d_three_of_exact_gap
   have hleast : IsLeast {x | ZeroAfter (n + 1) x} u :=
     (isLeast_succ_iff_preimage_gap hn hu0 hu).mpr hgap
   exact ⟨n + 1, ⟨by omega, u, hleast, h3u⟩, by omega⟩
+
+/-! ### Largest prime at most `n` and the pure prime witness -/
+
+/-- The largest prime at most `n`, defined totally: it is `1` when `n < 2`
+(so that there is no prime `≤ n`), and otherwise the maximum of the primes in
+`Finset.Icc 2 n`, which is nonempty as it contains `2`. -/
+def greatestPrimeAtMost (n : ℕ) : ℕ :=
+  if h : 2 ≤ n then
+    ((Finset.Icc 2 n).filter Nat.Prime).max' ⟨2, Finset.mem_filter.mpr
+      ⟨Finset.mem_Icc.mpr ⟨le_refl 2, h⟩, Nat.prime_two⟩⟩
+  else 1
+
+/-- For `n ≥ 2`, `greatestPrimeAtMost n` is prime. -/
+lemma greatestPrimeAtMost_prime {n : ℕ} (hn : 2 ≤ n) :
+    (greatestPrimeAtMost n).Prime := by
+  rw [greatestPrimeAtMost, dif_pos hn]
+  exact (Finset.mem_filter.mp (Finset.max'_mem _ _)).2
+
+/-- Every prime `q ≤ n` is at most `greatestPrimeAtMost n`. -/
+lemma prime_le_greatestPrimeAtMost {n q : ℕ} (hq : q.Prime) (hqn : q ≤ n) :
+    q ≤ greatestPrimeAtMost n := by
+  have hn : 2 ≤ n := le_trans hq.two_le hqn
+  rw [greatestPrimeAtMost, dif_pos hn]
+  apply Finset.le_max'
+  exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨hq.two_le, hqn⟩, hq⟩
+
+/-- For `n ≥ 2`, `greatestPrimeAtMost n` is at most `n`. -/
+lemma greatestPrimeAtMost_le {n : ℕ} (hn : 2 ≤ n) : greatestPrimeAtMost n ≤ n := by
+  rw [greatestPrimeAtMost, dif_pos hn]
+  exact (Finset.mem_Icc.mp (Finset.mem_filter.mp (Finset.max'_mem _ _)).1).2
+
+/-- The pure prime witness: `n * greatestPrimeAtMost n` always reaches `0` after
+exactly `n` steps. For `n = 1` the witness is `1` itself; for `n ≥ 2` it is the
+smooth-cofactor trajectory of `zeroAfter_prime_mul`, since every prime factor of
+any cofactor `i ≤ n` is a prime at most `n`, hence at most `greatestPrimeAtMost n`. -/
+theorem zeroAfter_mul_greatestPrimeAtMost {n : ℕ} (hn : 1 ≤ n) :
+    ZeroAfter n (n * greatestPrimeAtMost n) := by
+  rcases eq_or_lt_of_le hn with rfl | hn2
+  · have h1 : greatestPrimeAtMost 1 = 1 := by
+      simp [greatestPrimeAtMost]
+    rw [h1]
+    simpa using zeroAfter_one_of_one
+  · have hp : (greatestPrimeAtMost n).Prime := greatestPrimeAtMost_prime hn2
+    have hsm : ∀ i, 1 ≤ i → i ≤ n → ∀ q ∈ i.primeFactors, q ≤ greatestPrimeAtMost n := by
+      intro i hi1 hin q hq
+      have hqp := Nat.prime_of_mem_primeFactors hq
+      have hqd := Nat.dvd_of_mem_primeFactors hq
+      have hqle : q ≤ n := le_trans (Nat.le_of_dvd hi1 hqd) hin
+      exact prime_le_greatestPrimeAtMost hqp hqle
+    have e : n * greatestPrimeAtMost n = greatestPrimeAtMost n * n := mul_comm _ _
+    rw [e]
+    exact zeroAfter_prime_mul hp hn hsm
+
+/-- The least witness `a(n)` is bounded by the pure prime witness:
+`a(n) ≤ n * greatestPrimeAtMost n`. -/
+theorem isLeast_le_mul_greatestPrimeAtMost {n m : ℕ} (hn : 1 ≤ n)
+    (hm : IsLeast {m | ZeroAfter n m} m) :
+    m ≤ n * greatestPrimeAtMost n :=
+  hm.2 (zeroAfter_mul_greatestPrimeAtMost hn)
+
+/-- Avoidance pressure at indices divisible by `3`: if `3 ∣ n` but `3 ∤ a(n)`,
+then the least witness `m` lies strictly below the pure witness `n * P` (which is
+itself divisible by `3`) and its greatest prime factor is strictly below
+`P = greatestPrimeAtMost n`. -/
+theorem avoid_three_gpf_lt_greatestPrimeAtMost {n m : ℕ} (hn : 1 ≤ n)
+    (hm : IsLeast {m | ZeroAfter n m} m) (h3n : 3 ∣ n) (h3m : ¬ 3 ∣ m) :
+    gpf m < greatestPrimeAtMost n ∧ m < n * greatestPrimeAtMost n := by
+  obtain ⟨k, hk⟩ := h3n
+  have hn3 : 3 ≤ n := by
+    rcases k with _ | k
+    · omega
+    · omega
+  have hn2 : 2 ≤ n := by omega
+  have hp : (greatestPrimeAtMost n).Prime := greatestPrimeAtMost_prime hn2
+  have hz : ZeroAfter n (n * greatestPrimeAtMost n) := zeroAfter_mul_greatestPrimeAtMost hn
+  have hle : m ≤ n * greatestPrimeAtMost n := hm.2 hz
+  have h3dvd : 3 ∣ n * greatestPrimeAtMost n := dvd_mul_of_dvd_left ⟨k, hk⟩ _
+  have hne : m ≠ n * greatestPrimeAtMost n := by
+    intro hmeq
+    rw [hmeq] at h3m
+    exact h3m h3dvd
+  have hlt : m < n * greatestPrimeAtMost n := lt_of_le_of_ne hle hne
+  have hmul : n * gpf m ≤ m := mul_gpf_le_of_zeroAfter hm.1
+  have hglt : gpf m < greatestPrimeAtMost n := by
+    by_contra hge
+    push Not at hge
+    have h1 : n * greatestPrimeAtMost n ≤ n * gpf m := Nat.mul_le_mul (le_refl n) hge
+    omega
+  exact ⟨hglt, hlt⟩
+
+/-! ### Terminal phase structure of optimal trajectories -/
+
+/-- Terminal two-step structure: for `n ≥ 2` and any `m` with `ZeroAfter n m`,
+the penultimate iterate `q = r^[n-1] m` is prime, the antepenultimate iterate is
+exactly `2 * q`, and its greatest prime factor is `q`. Indeed `q` is nonzero,
+satisfies `r q = 0` (hence `q = gpf q`, so `q` is prime), and `q ≠ 1` because
+`r x = 1` is impossible; writing `x = r^[n-2] m = q + gpf x`, the prime `gpf x`
+divides `q`, hence equals `q`. -/
+theorem zeroAfter_terminal_two_step {n m : ℕ} (hn : 2 ≤ n) (h : ZeroAfter n m) :
+    (r^[n - 1] m).Prime ∧ r^[n - 2] m = 2 * r^[n - 1] m ∧
+      gpf (r^[n - 2] m) = r^[n - 1] m := by
+  have hrx : r (r^[n - 2] m) = r^[n - 1] m := by
+    have e : n - 1 = (n - 2) + 1 := by omega
+    conv_rhs => rw [e, Function.iterate_succ_apply']
+  have hrq : r (r^[n - 1] m) = 0 := by
+    have e : n = (n - 1) + 1 := by omega
+    have h1 := h.1
+    rw [e, Function.iterate_succ_apply'] at h1
+    exact h1
+  have hqne0 : r^[n - 1] m ≠ 0 := h.2 (n - 1) (by omega)
+  have hqne1 : r^[n - 1] m ≠ 1 := by
+    intro h1
+    rw [h1] at hrx
+    exact r_ne_one _ hrx
+  have hq2 : 2 ≤ r^[n - 1] m := by omega
+  have hqeq : gpf (r^[n - 1] m) = r^[n - 1] m := by
+    have hle := gpf_le_self (r^[n - 1] m)
+    have hrq' : r^[n - 1] m - gpf (r^[n - 1] m) = 0 := hrq
+    omega
+  have hqprime : (r^[n - 1] m).Prime := hqeq ▸ gpf_prime_of_two_le hq2
+  have hxne0 : r^[n - 2] m ≠ 0 := h.2 (n - 2) (by omega)
+  have hxne1 : r^[n - 2] m ≠ 1 := by
+    intro h1
+    rw [h1, r_one] at hrx
+    exact hqne0 hrx.symm
+  have hx2 : 2 ≤ r^[n - 2] m := by omega
+  have hgxprime : (gpf (r^[n - 2] m)).Prime := gpf_prime_of_two_le hx2
+  have hgxdvd : gpf (r^[n - 2] m) ∣ r^[n - 2] m := gpf_dvd _
+  have hgxle : gpf (r^[n - 2] m) ≤ r^[n - 2] m := gpf_le_self _
+  have hsub : r^[n - 2] m - gpf (r^[n - 2] m) = r^[n - 1] m := hrx
+  have hxeq : r^[n - 2] m = r^[n - 1] m + gpf (r^[n - 2] m) := by omega
+  have hgxdvdq : gpf (r^[n - 2] m) ∣ r^[n - 1] m := by
+    have hd : gpf (r^[n - 2] m) ∣ r^[n - 2] m - gpf (r^[n - 2] m) :=
+      Nat.dvd_sub hgxdvd (dvd_refl _)
+    rw [hsub] at hd
+    exact hd
+  rcases (Nat.dvd_prime hqprime).mp hgxdvdq with h1 | h1
+  · exact absurd h1 hgxprime.ne_one
+  · have hxq : r^[n - 2] m = 2 * r^[n - 1] m := by
+      rw [h1] at hxeq
+      omega
+    exact ⟨hqprime, hxq, h1⟩
+
+/-- Terminal three-step structure: for `n ≥ 3` and any `m` with `ZeroAfter n m`,
+the greatest prime factor subtracted at the third-to-last step is either `2` or
+the terminal prime `q = r^[n-1] m`. Indeed `gpf y` is prime and divides both `y`
+and `r y = 2 * q`, hence divides `2 * q`. -/
+theorem zeroAfter_terminal_three_step {n m : ℕ} (hn : 3 ≤ n) (h : ZeroAfter n m) :
+    gpf (r^[n - 3] m) = 2 ∨ gpf (r^[n - 3] m) = r^[n - 1] m := by
+  obtain ⟨hqprime, hx2q, -⟩ := zeroAfter_terminal_two_step (by omega) h
+  have hry : r (r^[n - 3] m) = 2 * r^[n - 1] m := by
+    have h1 : r (r^[n - 3] m) = r^[n - 2] m := by
+      have e : n - 2 = (n - 3) + 1 := by omega
+      conv_rhs => rw [e, Function.iterate_succ_apply']
+    rw [h1, hx2q]
+  have hyne0 : r^[n - 3] m ≠ 0 := h.2 (n - 3) (by omega)
+  have hqne0 : r^[n - 1] m ≠ 0 := h.2 (n - 1) (by omega)
+  have hyne1 : r^[n - 3] m ≠ 1 := by
+    intro h1
+    rw [h1, r_one] at hry
+    omega
+  have hy2 : 2 ≤ r^[n - 3] m := by omega
+  have hgprime : (gpf (r^[n - 3] m)).Prime := gpf_prime_of_two_le hy2
+  have hgdvd : gpf (r^[n - 3] m) ∣ r^[n - 3] m := gpf_dvd _
+  have hgsub : gpf (r^[n - 3] m) ∣ r^[n - 3] m - gpf (r^[n - 3] m) :=
+    Nat.dvd_sub hgdvd (dvd_refl _)
+  have hrdvd : gpf (r^[n - 3] m) ∣ 2 * r^[n - 1] m := by
+    have hrdef : r^[n - 3] m - gpf (r^[n - 3] m) = 2 * r^[n - 1] m := hry
+    rwa [hrdef] at hgsub
+  rcases hgprime.dvd_mul.mp hrdvd with hd2 | hdq
+  · left
+    rcases (Nat.dvd_prime Nat.prime_two).mp hd2 with h1 | h2
+    · exact absurd h1 hgprime.ne_one
+    · exact h2
+  · right
+    rcases (Nat.dvd_prime hqprime).mp hdq with h1 | h2
+    · exact absurd h1 hgprime.ne_one
+    · exact h2
+
+/-- Monotonicity of `gpf` along the iterates of a `ZeroAfter n m` trajectory:
+for `i ≤ j < n`, `gpf (r^[i] m) ≤ gpf (r^[j] m)`. Every iterate before index `n`
+is nonzero, and every iterate before index `n - 1` is at least `2` (it cannot be
+`1` since `r 1 = 0` would terminate the trajectory early), so `gpf_le_gpf_r`
+applies at each step. -/
+theorem gpf_mono_iterate {n m i j : ℕ} (h : ZeroAfter n m) (hij : i ≤ j)
+    (hj : j < n) :
+    gpf (r^[i] m) ≤ gpf (r^[j] m) := by
+  obtain ⟨k, hk⟩ : ∃ k, j = i + k := ⟨j - i, by omega⟩
+  subst hk
+  clear hij
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    have hle1 : gpf (r^[i] m) ≤ gpf (r^[i + k] m) := ih (by omega)
+    have hne2 : r^[i + k + 1] m ≠ 0 := h.2 (i + k + 1) hj
+    have hne1' : r^[i + k] m ≠ 1 := by
+      intro h1
+      have hz : r^[i + k + 1] m = 0 := by
+        rw [Function.iterate_succ_apply', h1, r_one]
+      exact hne2 hz
+    have hne1 : r^[i + k] m ≠ 0 := h.2 (i + k) (by omega)
+    have hge2 : 2 ≤ r^[i + k] m := by omega
+    have hsucc : r (r^[i + k] m) = r^[i + k + 1] m :=
+      (Function.iterate_succ_apply' r (i + k) m).symm
+    have hrne : r (r^[i + k] m) ≠ 0 := hsucc ▸ hne2
+    have hstep : gpf (r^[i + k] m) ≤ gpf (r^[i + k + 1] m) :=
+      hsucc ▸ gpf_le_gpf_r hge2 hrne
+    exact le_trans hle1 hstep
+
+/-- Terminal phase summary: for every depth `n ≥ 3` and any `m` reaching `0`
+after exactly `n` steps, the final step subtracts the prime `q = r^[n-1] m`,
+the second-to-last step also subtracts `q` (the antepenultimate iterate is
+exactly `2 * q`), and the third-to-last step subtracts either `2` or `q`. -/
+theorem zeroAfter_terminal_phases {n m : ℕ} (hn : 3 ≤ n) (h : ZeroAfter n m) :
+    (r^[n - 1] m).Prime ∧ r^[n - 2] m = 2 * r^[n - 1] m ∧
+      gpf (r^[n - 2] m) = r^[n - 1] m ∧
+        (gpf (r^[n - 3] m) = 2 ∨ gpf (r^[n - 3] m) = r^[n - 1] m) := by
+  obtain ⟨h1, h2, h3⟩ := zeroAfter_terminal_two_step (by omega) h
+  exact ⟨h1, h2, h3, zeroAfter_terminal_three_step hn h⟩
+
+/-! ### Step-residue congruence forcing -/
+
+/-- Congruence forcing by constant step residues: if every greatest prime factor
+subtracted along a `ZeroAfter n m` trajectory is congruent to `c` modulo `d`,
+and `d ∣ n`, then `d ∣ m`. Indeed the telescoping identity in `ZMod d` gives
+`m = ∑_{j<n} gpf (r^[j] m) ≡ n * c ≡ 0 (mod d)`. -/
+theorem dvd_of_step_residues_congruent {n m d c : ℕ} (_hd : 0 < d) (h : ZeroAfter n m)
+    (hstep : ∀ j < n, gpf (r^[j] m) % d = c % d) (hdn : d ∣ n) :
+    d ∣ m := by
+  have hz : (m : ZMod d) = stepSum n m := zeroAfter_eq_stepSum_mod h
+  have hterm : ∀ j < n, ((gpf (r^[j] m) : ℕ) : ZMod d) = (c : ZMod d) := by
+    intro j hj
+    rw [ZMod.natCast_eq_natCast_iff]
+    exact hstep j hj
+  have hsum : (stepSum n m : ZMod d) = (n : ZMod d) * (c : ZMod d) := by
+    rw [stepSum, Nat.cast_sum]
+    rw [Finset.sum_eq_card_nsmul (s := Finset.range n) (b := (c : ZMod d))]
+    · rw [Finset.card_range, nsmul_eq_mul]
+    · intro j hj
+      rw [Finset.mem_range] at hj
+      exact hterm j hj
+  have hn0 : (n : ZMod d) = 0 := (ZMod.natCast_eq_zero_iff n d).mpr hdn
+  rw [hsum, hn0, zero_mul] at hz
+  exact (ZMod.natCast_eq_zero_iff m d).mp hz
+
+/-- The mod-3 special case: if `3 ∣ n` and every step of a `ZeroAfter n m`
+trajectory subtracts a prime congruent to a fixed residue modulo `3`, then
+`3 ∣ m`. -/
+theorem dvd_three_of_step_residues_congruent {n m c : ℕ} (h : ZeroAfter n m)
+    (h3n : 3 ∣ n) (hstep : ∀ j < n, gpf (r^[j] m) % 3 = c % 3) :
+    3 ∣ m :=
+  dvd_of_step_residues_congruent (by omega) h hstep h3n
+
+/-- Trajectories avoiding divisibility by `3` at a depth divisible by `3` cannot
+have a constant step residue: two steps differ modulo `3`. -/
+theorem avoid_three_mixed_step_residues {n m : ℕ} (h : ZeroAfter n m)
+    (h3n : 3 ∣ n) (h3m : ¬ 3 ∣ m) :
+    ∃ i < n, ∃ j < n, gpf (r^[i] m) % 3 ≠ gpf (r^[j] m) % 3 := by
+  by_contra hcon
+  push Not at hcon
+  have hn1 : 1 ≤ n := by
+    rcases Nat.eq_zero_or_pos n with h0 | hpos
+    · exfalso
+      rw [h0, zeroAfter_zero_iff] at h
+      exact h3m (h ▸ dvd_zero 3)
+    · exact hpos
+  have hall : ∀ j < n, gpf (r^[j] m) % 3 = gpf (r^[0] m) % 3 := by
+    intro j hj
+    by_contra hne
+    exact absurd (hcon 0 hn1 j hj).symm (by simpa using hne)
+  have hdvd : 3 ∣ m := dvd_three_of_step_residues_congruent h h3n hall
+  exact h3m hdvd
+
+/-- Along a `ZeroAfter n m` trajectory with `n ≥ 2`, no iterate before index `n`
+equals `1`: for `j = 0` the value `m = 1` would terminate after exactly one step,
+and for `j ≥ 1` the iterate is an image of `r`, which never takes the value `1`
+(`r_ne_one`). -/
+lemma iterate_ne_one {n m j : ℕ} (hn : 2 ≤ n) (h : ZeroAfter n m) (hj : j < n) :
+    r^[j] m ≠ 1 := by
+  intro h1
+  rcases j with _ | j
+  · have hm1 : m = 1 := h1
+    have hz := h.2 1 (by omega)
+    rw [Function.iterate_one, hm1] at hz
+    exact hz r_one
+  · have hs : r^[j + 1] m = r (r^[j] m) := Function.iterate_succ_apply' r j m
+    exact r_ne_one _ (hs ▸ h1)
+
+/-- If `3 ∣ n` but `3 ∤ m` and no step of the trajectory subtracts exactly `3`,
+then both nonzero residues modulo `3` occur among the subtracted greatest prime
+factors: there are indices `j, k < n` with `gpf (r^[j] m) % 3 = 1` and
+`gpf (r^[k] m) % 3 = 2`. -/
+theorem avoid_three_both_residues_of_no_three {n m : ℕ} (h : ZeroAfter n m)
+    (h3n : 3 ∣ n) (h3m : ¬ 3 ∣ m) (hno3 : ∀ j < n, gpf (r^[j] m) ≠ 3) :
+    (∃ j < n, gpf (r^[j] m) % 3 = 1) ∧ (∃ k < n, gpf (r^[k] m) % 3 = 2) := by
+  have hn0 : n ≠ 0 := by
+    intro h0
+    rw [h0, zeroAfter_zero_iff] at h
+    exact h3m (h ▸ dvd_zero 3)
+  have hn3 : 3 ≤ n := Nat.le_of_dvd (Nat.pos_of_ne_zero hn0) h3n
+  have hres : ∀ j < n, gpf (r^[j] m) % 3 = 1 ∨ gpf (r^[j] m) % 3 = 2 := by
+    intro j hj
+    have hne0 : r^[j] m ≠ 0 := h.2 j hj
+    have hne1 : r^[j] m ≠ 1 := iterate_ne_one (by omega) h hj
+    have hge2 : 2 ≤ r^[j] m := by omega
+    have hprime : (gpf (r^[j] m)).Prime := gpf_prime_of_two_le hge2
+    have hne3 : gpf (r^[j] m) ≠ 3 := hno3 j hj
+    have hmod3 : gpf (r^[j] m) % 3 ≠ 0 := by
+      intro h0
+      have hdvd : 3 ∣ gpf (r^[j] m) := Nat.dvd_of_mod_eq_zero h0
+      rcases (Nat.dvd_prime hprime).mp hdvd with h1' | h2'
+      · omega
+      · exact hne3 h2'.symm
+    omega
+  have hdiff := avoid_three_mixed_step_residues h h3n h3m
+  obtain ⟨i, hi, j, hj, hne⟩ := hdiff
+  constructor
+  · rcases hres i hi with h1 | h2
+    · exact ⟨i, hi, h1⟩
+    · rcases hres j hj with h1' | h2'
+      · exact ⟨j, hj, h1'⟩
+      · exact absurd (h2.trans h2'.symm) hne
+  · rcases hres i hi with h1 | h2
+    · rcases hres j hj with h1' | h2'
+      · exact absurd (h1.trans h1'.symm) hne
+      · exact ⟨j, hj, h2'⟩
+    · exact ⟨i, hi, h2⟩
+
+/-- Pure trajectory characterization: if `a(n) = p * n` with `p` prime and every
+step of the trajectory subtracts exactly `p`, then `p` is the largest prime at
+most `n`. The upper bound `p ≤ greatestPrimeAtMost n` follows from the pure
+witness bound; conversely, iterating the pure steps down to cofactor
+`greatestPrimeAtMost n` shows `greatestPrimeAtMost n` divides the value
+`p * greatestPrimeAtMost n` of the corresponding iterate, whose greatest prime
+factor is `p`, forcing `greatestPrimeAtMost n ≤ p`. -/
+theorem pure_prime_eq_greatestPrimeAtMost {n p : ℕ} (hn : 1 ≤ n) (hp : p.Prime)
+    (hleast : IsLeast {m | ZeroAfter n m} (p * n))
+    (hstep : ∀ j < n, gpf (r^[j] (p * n)) = p) :
+    p = greatestPrimeAtMost n := by
+  have hle1 : p * n ≤ n * greatestPrimeAtMost n := isLeast_le_mul_greatestPrimeAtMost hn hleast
+  have hn1 : 1 ≤ n := hn
+  have hple : p ≤ greatestPrimeAtMost n := by
+    have h : p * n ≤ greatestPrimeAtMost n * n := by rwa [mul_comm n] at hle1
+    exact le_of_mul_le_mul_right h (by omega)
+  have hn2 : 2 ≤ n := by
+    rcases eq_or_lt_of_le hn with rfl | hlt
+    · exfalso
+      have hz : ZeroAfter 1 1 := zeroAfter_one_of_one
+      have hle := hleast.2 hz
+      have hp2 := hp.two_le
+      nlinarith
+    · exact hlt
+  have hPprime : (greatestPrimeAtMost n).Prime := greatestPrimeAtMost_prime hn2
+  have hPle : greatestPrimeAtMost n ≤ n := greatestPrimeAtMost_le hn2
+  -- Iterate formula: `r^[k] (p * n) = p * (n - k)` for `k ≤ n`.
+  have hiter : ∀ k, k ≤ n → r^[k] (p * n) = p * (n - k) := by
+    intro k
+    induction k with
+    | zero => intro _; simp
+    | succ k ih =>
+      intro hk
+      have hkn : k < n := hk
+      rw [Function.iterate_succ_apply', ih (by omega)]
+      have hg : gpf (p * (n - k)) = p := by
+        have := hstep k hkn
+        rwa [ih (by omega)] at this
+      unfold r
+      rw [hg]
+      have heq : p * (n - k) = p * (n - (k + 1)) + p := by
+        have h1 : n - k = (n - (k + 1)) + 1 := by omega
+        rw [h1, mul_add, mul_one]
+      omega
+  -- Take `k = n - q` where `q = greatestPrimeAtMost n`.
+  set q := greatestPrimeAtMost n with hqdef
+  have hq2 : 2 ≤ q := hPprime.two_le
+  have hk : n - q ≤ n := by omega
+  have hiterk : r^[n - q] (p * n) = p * q := by
+    rw [hiter (n - q) hk]
+    congr 1
+    omega
+  have hnqlt : n - q < n := by omega
+  have hgpf : gpf (p * q) = p := by
+    rw [← hiterk]
+    exact hstep (n - q) hnqlt
+  have hppos : 0 < p := hp.pos
+  have hqmem : q ∈ (p * q).primeFactors :=
+    Nat.mem_primeFactors.mpr ⟨hPprime, dvd_mul_left q p, by positivity⟩
+  have hqle := le_gpf_of_mem_primeFactors hqmem
+  rw [hgpf] at hqle
+  exact le_antisymm hple hqle
+
+/-- Pure-next-term divisibility by `3`: if `a(n) = p * n` is pure with `p` prime,
+`a(n+1) = b` satisfies `p ≤ gpf b`, `3 ∣ n + 1`, and `n + 1` is `p`-smooth, then
+`3 ∣ b` since `b = p * (n + 1)`. -/
+theorem dvd_three_of_pure_extension {n p b : ℕ} (hn : 1 ≤ n) (hp : p.Prime)
+    (h : IsLeast {x | ZeroAfter n x} (p * n))
+    (H : IsLeast {x | ZeroAfter (n + 1) x} b)
+    (hpg : p ≤ gpf b) (h3 : 3 ∣ n + 1)
+    (hsm : ∀ q ∈ (n + 1).primeFactors, q ≤ p) :
+    3 ∣ b := by
+  have hb : b = p * (n + 1) := isLeast_eq_prime_mul_succ hn hp h H hpg hsm
+  rw [hb]
+  exact dvd_mul_of_dvd_right h3 p
 
 end OeisA233341
