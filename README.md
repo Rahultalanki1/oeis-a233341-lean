@@ -31,12 +31,12 @@ All theorems in `OeisA233341.lean` compile with Lean 4 + Mathlib (v4.33.1) with 
 | `prev_gpf_dvd_cofactor` | When $\operatorname{gpf}$ changes from $p$ to $q \ne p$ in one step, $p \mid r(x)/q$ |
 | `zeroAfter_eq_stepSum`, `zeroAfter_eq_stepSum_mod` | Telescoping identity: $m = \sum_{j<n} \operatorname{gpf}(r^j(m))$ whenever $r^n(m) = 0$, and its congruence corollary |
 
-## Next-step reductions (staged, not yet submitted upstream)
+## Next-step reductions
 
-[PR #298030](https://github.com/lefttosolve2/open-math-agents/pull/298030) splits the odd-divisor branch into odd prime powers and coprime simultaneous coverage. Two further verified reductions are staged in `next-reductions/` and will be submitted after that parent PR merges:
+[PR #298030](https://github.com/lefttosolve2/open-math-agents/pull/298030) splits the odd-divisor branch into odd prime powers and coprime simultaneous coverage. The two further verified reductions have been submitted upstream in [PR #313177](https://github.com/lefttosolve2/open-math-agents/pull/313177) (upstream paths shown, mapped from the local staged filenames in `next-reductions/`):
 
-- `R_oeis_a233341_R1_H1_R1_R1.lean`: splits prime-power divisibility into every odd prime dividing infinitely often, plus a one-step exponent-lifting implication $p^k \Rightarrow p^{k+1}$.
-- `R_oeis_a233341_R1_H1_R1_H2pp.lean`: reduces coprime simultaneous coverage to combining an arbitrary odd abundant divisor with one odd prime-power abundant divisor.
+- `reductions/oeis-a233341.R1.H1.R1.H1.R1.lean` (local: `R_oeis_a233341_R1_H1_R1_R1.lean`): splits prime-power divisibility into every odd prime dividing infinitely often, plus a one-step exponent-lifting implication $p^k \Rightarrow p^{k+1}$.
+- `reductions/oeis-a233341.R1.H1.R1.H2.R1.lean` (local: `R_oeis_a233341_R1_H1_R1_H2pp.lean`): reduces coprime simultaneous coverage to combining an arbitrary odd abundant divisor with one odd prime-power abundant divisor.
 
 Both compile with no `sorry` locally against the parent reduction modules.
 
@@ -253,3 +253,60 @@ Write `D = qmax·n − a(n) = Σ (qmax − p_i)·L_i` over the non-terminal phas
 #### Avoidance structure
 
 Among the 3,308 avoiding cases (`3 ∣ n`, `3 ∤ a(n)`): the link `r(a(n)) = a(n−1)` is unbroken in 2,056 (62%) and broken in 1,252. No descent or recurrence structure was found. Avoiding runs at multiples of 3 reach length 15–16 in the census, so no finite-block covering argument exists in this range. **These are finite-data observations, not proofs** — they neither prove nor disprove that avoiding runs stay bounded.
+
+## Pure-record exclusion by the previous-prime gap (December 18, 2026)
+
+Three new `sorry`-free theorems in `OeisA233341.lean` formalize a clean necessary
+condition for pure records:
+
+- `zeroAfter_pure_gap`: let `q < P` be primes with **no prime strictly between them**,
+  let `r` be the next prime after `P` (no prime in `(P, r)`), and let `P ≤ n` satisfy
+  the window inequality `n + (P - q) < r`. Then `q * (n + (P - q))` reaches `0` after
+  exactly `n` steps. The first `n - q` steps subtract `q` while the cofactor descends
+  through the composites `P + 1, …, n + (P - q)`, landing on `P * q`, and the last
+  `q` steps subtract `P`. Smoothness of the composite cofactors uses Bertrand's
+  postulate (`r < 2P`) and the absence of primes in `(q, P)`: every prime divisor
+  `q'` of a cofactor `c` satisfies `2q' ≤ c < r < 2P`, hence `q' < P`, hence
+  `q' ≤ q`. Note the hypothesis that no prime lies strictly between `q` and `P` is
+  essential; the naive size bound `n + g ≤ 2q + 1` is false in general, and the
+  correct argument goes through the strict bound `q' < P` instead.
+- `pure_gap_witness_lt`: the strict comparison `q * (n + (P - q)) < n * P`, since
+  `n * P - q * (n + g) = (P - q)(n - q) > 0` for `g = P - q` and `q < n`.
+- `isLeast_lt_pure_gap`: under those hypotheses every least witness satisfies
+  `a(n) < n * P`, so depth `n` has **no pure least record**.
+
+### The pure-record window
+
+With `P = P(n)`, `q` the previous prime, `r` the next prime, and `g = P - q`: a pure
+record `a(n) = nP` at `n ≥ 2` forces `n + g ≥ r`, i.e. `n` must lie in the window
+`[r - g, r - 1]` of length `g` just below the next prime.
+
+> **Finite-data caveat.** The following are exact finite-data observations on the
+> census through `m ≤ 5·10⁸` (the 22,366 consecutive exact terms,
+> `a(22,366) = 499,857,734`); none of them establishes unbounded behavior.
+
+- The window condition applies at **9,067** indices `3 ≤ n ≤ 22,366` with
+  `n + g < r`; in **every one** of them `a(n) < nP` holds, with zero exceptions —
+  a consistency check on the proved theorem.
+- All **3,477** pure records in the census satisfy `n + g ≥ r` with **zero
+  exceptions**, including all **1,230** pure records with `3 ∣ n`. Direct exact-depth
+  verification of the witness trajectory `q * (n + g)` confirmed exactly `n` steps
+  on 100 sampled applicable indices.
+- Inside the window, purity is far from automatic: only **26.1%** (3,477 of 13,297)
+  of in-window indices are pure, and the rate stays flat (roughly 17–32%) at every
+  position inside the window — purity is governed by minimality competition with
+  non-pure witnesses, not by the window position alone. The purity rate among
+  in-window indices with `3 ∣ n` is 26.4%, statistically indistinguishable.
+- Simple primality restrictions do not yield a sufficient condition: `n + 1` prime
+  gives 27.8% purity, `n + 2` prime 28.4%, `n` prime 9.3%.
+- The gap witness itself is usually nearly optimal but rarely exact: `a(n)` equals
+  the witness in only 8.7% of applicable cases, with mean ratio `a(n)/witness ≈ 0.999`.
+- Among applicable indices with `3 ∣ n`, divisibility `3 ∣ a(n)` holds at 43.1%,
+  close to the 40.6% base rate at multiples of 3 — the obstruction gives no direct
+  divisibility leverage.
+
+The window reformulation shifts the problem but does not solve it: a pure record with
+`3 ∣ n` (which would immediately give `3 ∣ a(n)`) requires not just `n` in the window
+but the absence of any smaller competing witness — precisely the minimality question
+that makes the conjecture hard. Whether infinitely many window indices `n` with
+`3 ∣ n` are pure remains open and is now the sharpest form of the `d = 3` bottleneck.

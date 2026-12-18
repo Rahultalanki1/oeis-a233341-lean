@@ -50,6 +50,11 @@ This file contains `sorry`-free, Lean 4 kernel-verified proofs of:
 - `stepSum_two_phases`, `dvd_three_iff_two_phase`, `dvd_three_of_two_phase_lengths`:
   the two-phase step sum, the sharp two-phase divisibility criterion
   (`3 ∣ m ↔ q % 3 = p % 3 ∨ 3 ∣ L0` when `3 ∣ n`), and the length-multiple criterion
+- `zeroAfter_pure_gap`, `pure_gap_witness_lt`, `isLeast_lt_pure_gap`: pure-record
+  exclusion — for consecutive primes `q < P` (no prime strictly between), with `r`
+  the next prime after `P` and `g = P - q`, if `q ≤ n` and `n + g < r` then
+  `(n + g) * q` is a `ZeroAfter n` witness strictly below `n * P`, so depth `n` has
+  no pure least record
 
 The full conjecture for `d ≥ 3` remains open.
 -/
@@ -877,6 +882,112 @@ theorem prime_not_dvd_isLeast_prime_gap {p q L m₀ : ℕ} (hp : p.Prime) (hq : 
   have hle := le_gpf_of_mem_primeFactors hmem
   omega
 
+/-! ### Pure-record exclusion via the previous-prime gap
+
+Let `n ≥ 2`, let `P = greatestPrimeAtMost n`, let `q < P` be the prime immediately
+before `P` and `r` the prime immediately after `P`, and put `g = P - q`. If
+`n + g < r`, then `m = q * (n + g)` satisfies `ZeroAfter n m` and `m < n * P`, so
+`a(n)` is strictly below the pure witness and `n` is not a pure record.
+
+A note on the smoothness argument: the cofactors `c = P + i` (`1 ≤ i ≤ n - q`) lie
+in `(P, r)`, hence are composite. They are not in general bounded by `2 * q + 1`
+(this is where the naive size argument fails), but every prime divisor `q'` of `c`
+satisfies `2 * q' ≤ c < r < 2 * P` (composite cofactor bound plus Bertrand's
+postulate), so `q' < P`; since there is no prime strictly between `q` and `P`, this
+forces `q' ≤ q`, giving `q`-smoothness of every cofactor. -/
+
+/-- Pure-record obstruction witness: let `q < P` be primes with no prime strictly
+between them, let `r` be the next prime after `P` (no prime in `(P, r)`), and let
+`n` lie in `[P, r - (P - q))`, i.e. `P ≤ n` and `n + (P - q) < r`. Then
+`q * (n + (P - q))` reaches `0` after exactly `n` steps: the first `n - q` steps
+subtract `q` while the cofactor descends through the composites `P + 1, …,
+n + (P - q)`, landing on `P * q`, and the remaining `q` steps subtract `P`. -/
+theorem zeroAfter_pure_gap {q P r n : ℕ} (hq : q.Prime) (hP : P.Prime)
+    (hqP : q < P) (hr : r.Prime) (_hP_lt_r : P < r)
+    (hgapPr : ∀ t, P < t → t < r → ¬ t.Prime)
+    (hgapqP : ∀ t, q < t → t < P → ¬ t.Prime)
+    (hPn : P ≤ n) (hwin : n + (P - q) < r) :
+    ZeroAfter n (q * (n + (P - q))) := by
+  have hbert : r < 2 * P := by
+    rcases Nat.exists_prime_lt_and_le_two_mul P hP.ne_zero with ⟨p', hp'prime, hp'lt, hp'le⟩
+    by_contra hge
+    push Not at hge
+    rcases eq_or_lt_of_le hp'le with heq | hlt'
+    · have hp'r : p' ≤ r := heq ▸ hge
+      rcases eq_or_lt_of_le hp'r with heqr | hlt'r
+      · exfalso
+        have hr2P : r = 2 * P := by omega
+        have h2dvd : 2 ∣ r := ⟨P, hr2P⟩
+        rcases (Nat.dvd_prime hr).mp h2dvd with h21 | h22
+        · omega
+        · have hP2 : P = 1 := by omega
+          exact hP.ne_one hP2
+      · exact hgapPr p' hp'lt hlt'r hp'prime
+    · exact hgapPr p' hp'lt (lt_of_lt_of_le hlt' hge) hp'prime
+  have hqn : q < n := lt_of_lt_of_le hqP hPn
+  set L := n - q with hLdef
+  have hLpos : 0 < L := by omega
+  have hqs : q + L = n := by omega
+  have hcof : q + L + (P - q) = P + L := by omega
+  have hLbound : P + L < r := by omega
+  have hsm : ∀ i, 1 ≤ i → i ≤ L → ∀ q' ∈ (P + i).primeFactors, q' ≤ q := by
+    intro i hi1 hi2 q' hq'mem
+    have hcomp : ¬ (P + i).Prime := hgapPr (P + i) (by omega) (by omega)
+    have hq'le : q' ≤ P := primeFactor_le_of_not_prime_of_le hq'mem hcomp (by omega)
+    have hq'lt : q' < P := by
+      rcases eq_or_lt_of_le hq'le with heq | hlt
+      · exfalso
+        have hdvd : q' ∣ P + i := Nat.dvd_of_mem_primeFactors hq'mem
+        have hdvd' : P ∣ P + i := heq ▸ hdvd
+        have hdvd2 : P ∣ i := by
+          have h := (Nat.dvd_add_iff_right (dvd_refl P)).mpr hdvd'
+          exact h
+        have hlei : P ≤ i := Nat.le_of_dvd hi1 hdvd2
+        omega
+      · exact hlt
+    have hq'prime : q'.Prime := Nat.prime_of_mem_primeFactors hq'mem
+    by_contra hgt
+    push Not at hgt
+    exact hgapqP q' hgt hq'lt hq'prime
+  have key := zeroAfter_of_smooth_cofactors hq hP hqP hsm
+  rw [hqs] at key
+  have htarget : n + (P - q) = P + L := by omega
+  rw [htarget]
+  exact key
+
+/-- The strict comparison behind the pure-record obstruction:
+`q * (n + g) < n * P` whenever `q < P` and `q < n`, since
+`n * P - q * (n + g) = (P - q) * (n - q) > 0` for `g = P - q`. -/
+theorem pure_gap_witness_lt {q P n : ℕ} (hqP : q < P) (hqn : q < n) :
+    q * (n + (P - q)) < n * P := by
+  have hPq : 0 < P - q := by omega
+  have e1 : q * (n + (P - q)) = q * n + q * (P - q) := by ring
+  have e2 : n * P = n * q + n * (P - q) := by
+    have h : P = q + (P - q) := by omega
+    conv_lhs => rw [h]
+    ring
+  rw [e1, e2]
+  have hlt : q * (P - q) < n * (P - q) := mul_lt_mul_of_pos_right hqn hPq
+  have hq_comm : q * n = n * q := mul_comm _ _
+  rw [hq_comm]
+  exact Nat.add_lt_add_left hlt _
+
+/-- Pure-record exclusion: let `q < P` be primes with no prime strictly between them
+and `r` the next prime after `P`. If `P ≤ n` and `n + (P - q) < r`, then any least
+witness `m₀` for depth `n` is strictly below the pure witness `n * P`, so depth `n`
+has no pure least record. In the intended application `P = greatestPrimeAtMost n`,
+which automatically satisfies `P ≤ n` for `n ≥ 2`. -/
+theorem isLeast_lt_pure_gap {q P r n m₀ : ℕ} (hq : q.Prime) (hP : P.Prime)
+    (hqP : q < P) (hr : r.Prime) (hP_lt_r : P < r)
+    (hgapPr : ∀ t, P < t → t < r → ¬ t.Prime)
+    (hgapqP : ∀ t, q < t → t < P → ¬ t.Prime)
+    (hPn : P ≤ n) (hwin : n + (P - q) < r)
+    (hm : IsLeast {m | ZeroAfter n m} m₀) :
+    m₀ < n * P := by
+  have hqn : q < n := lt_of_lt_of_le hqP hPn
+  have hz : ZeroAfter n (q * (n + (P - q))) :=
+    zeroAfter_pure_gap hq hP hqP hr hP_lt_r hgapPr hgapqP hPn hwin
+  exact lt_of_le_of_lt (hm.2 hz) (pure_gap_witness_lt hqP hqn)
 
 /-- Extension step: if `a(n) = p * c` with `p` prime, `p ≤ gpf (a(n+1))`, and every
 prime factor of `c + 1` is at most `p`, then `a(n + 1) = p * (c + 1)`. Indeed
