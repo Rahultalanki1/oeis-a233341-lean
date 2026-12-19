@@ -444,3 +444,37 @@ corollaries:
   forcing mechanism. No new deterministic route to `3 ∣ a(n)` emerged from
   combining the covering bounds with phase-residue data — a negative
   exploitation result for these elementary bounds in this finite range.
+
+## Full Sylvester–Schur formalization (December 19, 2026)
+
+The full Sylvester–Schur theorem — for `n ≥ 2k > 0`, the binomial coefficient
+`n.choose k` has a prime divisor exceeding `k` — is now formalized from scratch
+in `OeisA233341.lean` (namespace `OeisA233341.Sylvester`, adapted from
+FormalBook Chapter 3, Sylvester.lean, Copyright 2022 Moritz Firsching,
+AItoBit, Apache 2.0):
+
+- `Sylvester.exists_prime_gt_dvd_choose`: the full Sylvester–Schur theorem.
+  Small cases `n < 4096` are dispatched by a kernel-checked finite computation
+  (`decide +kernel`, no `native_decide`): the theorems `primes_ok` and
+  `check_ok` certify the prime table below `4096` and a witness search over
+  every `n < 4096` and `1 ≤ k ≤ n/2`. Large `n` use the Erdős
+  prime-factorization estimates `choose n k ≤ n^{π(√n)} · 4^{min k (n/3)}`
+  against elementary lower bounds.
+- `smooth_interval_prime_gt_length_of_binom`,
+  `smooth_interval_prime_gt_length_of_pos`, and the main consequence
+  `smooth_interval_prime_gt_length`: if `c + 1, …, c + L` are all `p`-smooth
+  and `c ≥ L`, then `L < p`. **Caveat:** the hypothesis `c ≥ L` is required —
+  smooth blocks that start below their own length (in particular blocks
+  starting at `c = 0`, i.e. initial segments `1, …, L`) are not covered, since
+  the proof applies Sylvester–Schur to `(c + L).choose L` and needs the block
+  to lie in the upper binomial regime.
+- `two_phase_ladder_prime_not_dvd_depth_of_smooth`: unconditional
+  first-phase-prime depth exclusion — in the strict two-phase ladder regime,
+  the first-phase prime `p` cannot divide the depth `n`, now without the
+  separate `L < p` hypothesis (it follows from smoothness).
+- `first_prime_ne_three_of_dvd_three_depth_of_smooth`: unconditional
+  corollary — if `3` divides the depth `n` in that regime, the first-phase
+  step prime is not `3`.
+
+All proofs are `sorry`-free and verified by the Lean 4 kernel; the finite
+computation uses `decide +kernel` only.
